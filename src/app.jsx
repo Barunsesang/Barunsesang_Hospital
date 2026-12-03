@@ -11,6 +11,7 @@ const MUSIC={
   piano:{bpm:72},pop:{bpm:116},tension:{bpm:96},ambient:{bpm:64},synth:{bpm:112},marimba:{bpm:100},beat:{bpm:124},
   lofi:{bpm:82},techno:{bpm:122},synthwave:{bpm:100},uke:{bpm:104},cinematic:{bpm:70},news:{bpm:128},
 };
+const CUSTOM_GAIN=.75;
 class SoundEngine{
   constructor(){this.ctx=null;this.music='pop';this.bgmVol=.6;this.sfxVol=.8;this.sfxOn=true;this.playing=false;this.timer=null;this.step=0;this.nextTime=0;this.userPaused=false;}
   init(){
@@ -22,6 +23,7 @@ class SoundEngine{
     this.bgm=ctx.createGain(); this.bgm.gain.value=0; this.sfx=ctx.createGain(); this.sfx.gain.value=this.sfxVol;
     this.ui=ctx.createGain(); this.ui.gain.value=.9; this.ui.connect(ctx.destination);
     this.verb=ctx.createConvolver(); this.verb.buffer=this.impulse(2.4,2.6); this.send=ctx.createGain(); this.send.gain.value=.28;
+    this.cbus=ctx.createGain(); this.cbus.gain.value=0; this.cbus.connect(this.master);
     this.bgm.connect(this.master); this.sfx.connect(this.master); this.bgm.connect(this.send); this.sfx.connect(this.send); this.send.connect(this.verb); this.verb.connect(this.master);
     this.master.connect(this.comp); this.comp.connect(this.monitor); this.comp.connect(this.recDest); this.monitor.connect(ctx.destination);
     this.out=this.sfx;
@@ -143,12 +145,22 @@ class SoundEngine{
         if(st%4===0)this.kick(t,.5); this.hat(t,st%2?.07:.035); if(st%2===0)this.bass(t,mtof(C[0]),.12,spb*1.6,'square',520); break;}
     }
   }
-  seq(){const spb=60/MUSIC[this.music].bpm/4;while(this.nextTime<this.ctx.currentTime+.12){this.playStep(this.step,this.nextTime);this.nextTime+=spb;this.step++;}}
+  seq(){const spb=60/MUSIC[this.music].bpm/4;while(this.nextTime<this.ctx.currentTime+.12){if(!this.custom)this.playStep(this.step,this.nextTime);this.nextTime+=spb;this.step++;}}
+  /* --- user music: a chosen [start, start+len) window of an uploaded track, kept in sync with the video clock --- */
+  setCustom(c){this.custom=c&&c.buf?c:null; if(!this.custom)this.stopCustom(.15);}
+  stopCustom(fade=.08){const c=this.csrc; this.csrc=null; if(!c||!this.ctx)return; const n=this.ctx.currentTime; try{c.g.gain.cancelScheduledValues(n);c.g.gain.setValueAtTime(c.g.gain.value,n);c.g.gain.linearRampToValueAtTime(0,n+fade);c.s.stop(n+fade+.05);}catch(e){}}
+  playCustom(t,len){ if(!this.ctx)return; this.stopCustom(); const c=this.custom; if(!c)return; const ctx=this.ctx, buf=c.buf, n=ctx.currentTime+.02;
+    const s=ctx.createBufferSource(); s.buffer=buf; const g=ctx.createGain(); s.connect(g); g.connect(this.cbus);
+    let off; if(buf.duration<len+.05){ s.loop=true; s.loopStart=0; s.loopEnd=buf.duration; off=t%buf.duration; } else off=Math.min(buf.duration-.01,c.start+t);
+    const FI=.35, FO=Math.min(1.4,len*.15), left=len-t; g.gain.setValueAtTime(0,n);
+    if(t<FI) g.gain.linearRampToValueAtTime(1,n+FI-t); else g.gain.linearRampToValueAtTime(1,n+.06);
+    if(left>FO) g.gain.setValueAtTime(1,n+left-FO); g.gain.linearRampToValueAtTime(0,n+Math.max(.08,left));
+    s.start(n,off); s.stop(n+Math.max(.1,left)+.1); this.csrc={s,g}; }
   /* fades: BGM fades in on start; master fades on pause / end so nothing cuts abruptly */
   ramp(param,to,dur){const n=this.ctx.currentTime;param.cancelScheduledValues(n);param.setValueAtTime(Math.max(param.value,.0001),n);param.linearRampToValueAtTime(Math.max(to,.0001),n+Math.max(.01,dur));}
   start(){this.init();clearTimeout(this.susT);this.userPaused=false;this.ctx.resume();clearInterval(this.timer);this.playing=true;this.fading=false;this.step=0;this.nextTime=this.ctx.currentTime+.06;
-    this.ramp(this.master.gain,.9,.05);const g=this.bgm.gain,n=this.ctx.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(.0001,n);g.linearRampToValueAtTime(this.bgmVol*.7,n+1.6);this.timer=setInterval(()=>this.seq(),25);}
-  stop(fade=.8){if(!this.ctx)return;clearInterval(this.timer);this.playing=false;this.ramp(this.bgm.gain,0,fade);}
+    this.ramp(this.master.gain,.9,.05);const g=this.bgm.gain,n=this.ctx.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(.0001,n);g.linearRampToValueAtTime(this.bgmVol*.7,n+1.6);const cg=this.cbus.gain;cg.cancelScheduledValues(n);cg.setValueAtTime(this.bgmVol*CUSTOM_GAIN,n);this.timer=setInterval(()=>this.seq(),25);}
+  stop(fade=.8){if(!this.ctx)return;clearInterval(this.timer);this.playing=false;this.ramp(this.bgm.gain,0,fade);this.stopCustom(fade);}
   fadeOutAll(dur){if(!this.ctx||this.fading)return;this.fading=true;this.ramp(this.master.gain,0,dur);}
   restoreMaster(dur=.3){if(!this.ctx)return;this.fading=false;this.ramp(this.master.gain,.9,dur);}
   endAndReset(){ // called when playback ended after fadeOutAll
@@ -156,7 +168,7 @@ class SoundEngine{
   pause(){if(!this.ctx)return;this.userPaused=true;this.ramp(this.master.gain,0,.22);clearTimeout(this.susT);this.susT=setTimeout(()=>{if(this.userPaused)this.ctx.suspend();},240);}
   resume(){if(!this.ctx)return;clearTimeout(this.susT);this.userPaused=false;this.ctx.resume();if(!this.fading)this.ramp(this.master.gain,.9,.35);}
   setMusic(m){this.music=m;if(this.playing&&this.ctx){this.step=0;this.nextTime=this.ctx.currentTime+.05;}}
-  setBgmVol(v){this.bgmVol=v;if(this.bgm&&this.playing)this.bgm.gain.setTargetAtTime(v*.7,this.ctx.currentTime,.05);}
+  setBgmVol(v){this.bgmVol=v;if(this.bgm&&this.playing){this.bgm.gain.setTargetAtTime(v*.7,this.ctx.currentTime,.05);this.cbus.gain.setTargetAtTime(v*CUSTOM_GAIN,this.ctx.currentTime,.05);}}
   setSfxVol(v){this.sfxVol=v;if(this.sfx)this.sfx.gain.setTargetAtTime(v,this.ctx.currentTime,.03);}
   setMonitor(v){if(this.monitor)this.monitor.gain.setTargetAtTime(v,this.ctx.currentTime,.05);}
 }
@@ -673,7 +685,14 @@ function drawPoster(g,W,H,t,S,A,st,TL){
   const hh=u*6, capOn=P.caption&&(S.title||'').trim(), capH=capOn?u*6.4:0, deptOn=!!(S.dept||'').trim();
   const top=isV?0:hh+u*4.2, bottom=isV?H-capH:H-u*4.2-capH, availH=bottom-top;
   const outA=(S.endFade!==false&&tt>=TL.outT)?1-cl((tt-TL.outT)/.8):1, n=P.chapters.length;
-  const card=(sx,sy,sw,sh,dx,dy,dw,dh,alpha,radius)=>{ if(alpha<=0)return; g.save(); g.globalAlpha=alpha; g.shadowColor='rgba(0,0,0,.5)'; g.shadowBlur=3*cq; g.shadowOffsetY=1*cq; rr(g,dx,dy,dw,dh,radius); g.fillStyle='#fff'; g.fill(); g.shadowColor='transparent'; g.clip(); g.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh); g.restore(); };
+  /* card = shadow + white base + image. Fully opaque it is drawn directly; while fading it is first flattened into an
+     offscreen layer and that layer is faded as one piece (otherwise the white base bleeds through the half-transparent image = white flicker) */
+  const card=(sx,sy,sw,sh,dx,dy,dw,dh,alpha,radius)=>{ if(alpha<=0)return;
+    const paint=(c,x,y,sh_)=>{ c.save(); if(sh_){c.shadowColor='rgba(0,0,0,.5)'; c.shadowBlur=3*cq; c.shadowOffsetY=1*cq;} rr(c,x,y,dw,dh,radius); c.fillStyle='#fff'; c.fill(); c.shadowColor='transparent'; c.clip(); c.drawImage(img,sx,sy,sw,sh,x,y,dw,dh); c.restore(); };
+    if(alpha>=.999){ paint(g,dx,dy,true); return; }
+    const ks=Math.max(1,Math.abs(g.getTransform().a)), pd=6*cq, lw=Math.ceil((dw+2*pd)*ks), lh=Math.ceil((dh+2*pd)*ks); let L=drawPoster._layer; if(!L){L=drawPoster._layer=document.createElement('canvas');}
+    if(L.width<lw||L.height<lh){L.width=Math.max(L.width,lw);L.height=Math.max(L.height,lh);} const lg=L.getContext('2d'); lg.setTransform(1,0,0,1,0,0); lg.clearRect(0,0,lw,lh); lg.setTransform(ks,0,0,ks,0,0);
+    paint(lg,pd,pd,true); lg.setTransform(1,0,0,1,0,0); g.save(); g.globalAlpha=alpha; g.drawImage(L,0,0,lw,lh,dx-pd,dy-pd,lw/ks,lh/ks); g.restore(); };
   let active=0;
   if(!isV){
     const availW=W-24*cq;
@@ -786,7 +805,7 @@ function ApplyModal({img,url,name,init,onCancel,onApply}){
           <p className="d">적용 방식을 고르고, 포스터라면 챕터 경계선을 드래그해서 조정하세요.</p>
           <div className="modes">
             <button className={`modec ${mode==='poster'?'on':''}`} onClick={()=>setMode('poster')}><span className="rd"/><span><b>포스터 챕터 모션</b><small>포스터를 위에서 아래로 챕터별로 보여줍니다. 가로형은 챕터마다 장면 전환, 세로형은 끊김 없이 연속 스크롤됩니다.</small></span></button>
-            <button className={`modec ${mode==='bg'?'on':''}`} onClick={()=>setMode('bg')}><span className="rd"/><span><b>배경 이미지로 사용</b><small>이미지를 배경(카메라 줌인)으로 깔고, 텍스트 초안을 그 위에 모션그래픽으로 얹습니다.</small></span></button>
+            <button className={`modec ${mode==='bg'?'on':''}`} onClick={()=>setMode('bg')}><span className="rd"/><span><b>배경 이미지로 사용</b><small>이미지를 배경(카메라 줌인)으로 깔고, 입력한 텍스트를 그 위에 모션그래픽으로 얹습니다.</small></span></button>
           </div>
           {mode==='poster'&&<>
             <label className="f" style={{marginTop:0}}>챕터 구성 ({segs.length}개) · 자동 감지 결과</label>
@@ -843,6 +862,70 @@ function RenderModal({r,recCanvas,progRef,pctRef,onCancel,onClose,onDownload,eng
 
 
 /* ================================================================ PROMPT PANEL */
+
+/* ================================================================ USER MUSIC (upload + window picker) */
+const fmtT=v=>{v=Math.max(0,v);const m=Math.floor(v/60),x=Math.floor(v%60);return `${m}:${String(x).padStart(2,'0')}`;};
+function analyzeTrack(buf){
+  const ch=[buf.getChannelData(0)].concat(buf.numberOfChannels>1?[buf.getChannelData(1)]:[]), N=buf.length, B=480, peaks=new Float32Array(B);
+  for(let b=0;b<B;b++){let mx=0;const a=Math.floor(b*N/B),z=Math.floor((b+1)*N/B),st=Math.max(1,Math.floor((z-a)/400));for(let i=a;i<z;i+=st){for(const c of ch){const v=Math.abs(c[i]);if(v>mx)mx=v;}}peaks[b]=mx;}
+  const hop=Math.round(buf.sampleRate*.1), R=Math.ceil(N/hop), rms=new Float32Array(R);
+  for(let r=0;r<R;r++){let s=0,n=0;const a=r*hop,z=Math.min(N,a+hop);for(let i=a;i<z;i+=4){const v=ch[0][i];s+=v*v;n++;}rms[r]=Math.sqrt(s/Math.max(1,n));}
+  const pm=Math.max(...peaks)||1; for(let b=0;b<B;b++)peaks[b]/=pm;
+  return {peaks,rms};
+}
+function findHighlight(m,len){ // window (len s) with the most sustained energy; small bias to start on a rise
+  const r=m.rms, w=Math.max(1,Math.round(len/.1)), maxS=Math.max(0,r.length-w); if(maxS<=0)return 0;
+  let s=0; for(let i=0;i<w;i++)s+=r[i]; let best=-1,bi=0;
+  for(let i=0;i<=maxS;i++){ if(i>0)s+=r[i+w-1]-r[i-1]; const rise=(r[i+2]||0)-(r[Math.max(0,i-3)]||0); const sc=s/w+rise*.6; if(sc>best){best=sc;bi=i;} }
+  return Math.min(m.dur-len,bi*.1);
+}
+function MusicPicker({music,setMusic,start,setStart,len,eng,onBusy}){
+  const fRef=useRef(null), cvRef=useRef(null), wrapRef=useRef(null), headRef=useRef(null), pv=useRef(null), drag=useRef(null);
+  const [err,setErr]=useState(''),[loading,setLoading]=useState(false),[prev,setPrev]=useState(false);
+  const maxS=music?Math.max(0,music.dur-len):0, short=music&&music.dur<len+.05;
+  const load=async f=>{ setErr(''); if(!f)return; if(!/^audio\//.test(f.type)&&!/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(f.name||'')){setErr('MP3·WAV·M4A 음악 파일만 넣을 수 있습니다.');return;}
+    setLoading(true); try{ const e=eng.current; e.init(); const ab=await f.arrayBuffer(); const buf=await new Promise((ok,no)=>{const pr=e.ctx.decodeAudioData(ab,ok,no); if(pr&&pr.then)pr.then(ok,no);});
+      const an=analyzeTrack(buf); stopPrev(); setMusic({name:f.name,buf,dur:buf.duration,...an}); setStart(0); }
+    catch(x){ setErr('이 음악 파일은 열 수 없습니다. MP3나 WAV로 저장해서 다시 넣어 주세요.'); } setLoading(false); };
+  useEffect(()=>{ const c=cvRef.current; if(!c||!music)return; const dpr=Math.min(2,window.devicePixelRatio||1), W=c.clientWidth, H=c.clientHeight; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
+    const P=music.peaks, n=P.length, bw=W/n; g.fillStyle='rgba(150,170,200,.55)'; for(let i=0;i<n;i++){const h=Math.max(1,P[i]*(H-4)); g.fillRect(i*bw,(H-h)/2,Math.max(1,bw-.6),h);} },[music]);
+  const stopPrev=()=>{ const p=pv.current; pv.current=null; setPrev(false); if(p){ cancelAnimationFrame(p.raf); try{const n=p.ctx.currentTime;p.g.gain.cancelScheduledValues(n);p.g.gain.setValueAtTime(p.g.gain.value,n);p.g.gain.linearRampToValueAtTime(0,n+.12);p.s.stop(n+.15);}catch(e){} } if(headRef.current)headRef.current.style.display='none'; };
+  useEffect(()=>()=>stopPrev(),[]);
+  useEffect(()=>{ if(pv.current)stopPrev(); },[start,len,music]);
+  const preview=()=>{ if(pv.current){stopPrev();return;} if(!music)return; onBusy&&onBusy(); const e=eng.current; e.init(); const ctx=e.ctx; if(ctx.state==='suspended'){e.userPaused=false;ctx.resume();}
+    const s=ctx.createBufferSource(); s.buffer=music.buf; const g=ctx.createGain(); s.connect(g); g.connect(e.ui); const n=ctx.currentTime+.03, L=short?Math.min(len,music.dur):len, off=short?0:start;
+    g.gain.setValueAtTime(0,n); g.gain.linearRampToValueAtTime(.8,n+.3); g.gain.setValueAtTime(.8,n+Math.max(.3,L-1)); g.gain.linearRampToValueAtTime(0,n+L); s.start(n,off); s.stop(n+L+.05);
+    const p={s,g,ctx,t0:n,raf:0}; pv.current=p; setPrev(true); s.onended=()=>{ if(pv.current===p)stopPrev(); };
+    const tick=()=>{ if(pv.current!==p)return; const el=headRef.current; if(el&&music){ const x=(off+Math.max(0,ctx.currentTime-n))/music.dur*100; el.style.display='block'; el.style.left=x+'%'; } p.raf=requestAnimationFrame(tick); }; p.raf=requestAnimationFrame(tick); };
+  const toSec=ev=>{ const r=wrapRef.current.getBoundingClientRect(); return cl((ev.clientX-r.left)/r.width)*music.dur; };
+  const down=ev=>{ if(!music||short)return; ev.preventDefault(); const t=toSec(ev); let s0=start;
+    if(t<start||t>start+len){ s0=Math.max(0,Math.min(maxS,t-len/2)); setStart(s0); }
+    drag.current={dx:t-s0}; wrapRef.current.setPointerCapture&&wrapRef.current.setPointerCapture(ev.pointerId); };
+  const move=ev=>{ if(!drag.current)return; const t=toSec(ev); setStart(Math.round(Math.max(0,Math.min(maxS,t-drag.current.dx))*10)/10); };
+  const up=()=>{ drag.current=null; };
+  const left=music?(short?0:start/music.dur*100):0, width=music?Math.min(100,len/music.dur*100):0;
+  return(<div className="mus">
+    <input ref={fRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" style={{display:'none'}} onChange={e=>{load(e.target.files[0]);e.target.value='';}}/>
+    {!music?<button className="btn mus-add" disabled={loading} onClick={()=>fRef.current.click()}>{loading?'음악 불러오는 중…':'🎵 내 음악 넣기'}<small>MP3 · WAV · M4A</small></button>:<>
+      <div className="mus-h"><b title={music.name}>🎵 {music.name}</b><span>{fmtT(music.dur)}</span></div>
+      <div className={`mus-w ${short?'short':''}`} ref={wrapRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <canvas ref={cvRef}/>
+        <div className="mus-sel" style={{left:left+'%',width:width+'%'}}/>
+        <div className="mus-head" ref={headRef}/>
+      </div>
+      <div className="mus-t">{short?<span>곡이 영상({len.toFixed(1)}초)보다 짧아 처음부터 반복됩니다</span>:<span>사용 구간 <b>{fmtT(start)} ~ {fmtT(start+len)}</b> · 파란 창을 좌우로 끌어서 고르세요</span>}</div>
+      <div className="mus-b">
+        <button className="btn" onClick={preview}><Svg d={prev?IC.pause:IC.play}/>{prev?'멈춤':'구간 미리 듣기'}</button>
+        {!short&&<button className="btn" onClick={()=>setStart(Math.round(findHighlight(music,len)*10)/10)}>✨ 하이라이트 자동 찾기</button>}
+        <button className="btn" onClick={()=>fRef.current.click()}>다른 곡</button>
+        <button className="btn" onClick={()=>{stopPrev();setMusic(null);}}>해제</button>
+      </div>
+      <div className="mus-n">자동 배경음악 대신 이 곡이 깔립니다 (효과음은 그대로). 유튜브 등 외부 게시 시 음원 저작권을 꼭 확인하세요.</div>
+    </>}
+    {err&&<div className="mus-e">{err}</div>}
+  </div>);
+}
+
 function PromptPanel(p){
   const {dept,setDept,text,setText,spec,setSpec,design,setDesign,usedDesign,photo,setPhoto,engine,setEngine,apiKey,setApiKey,model,setModel,busy,msg,result,onGenerate,onRegen,onSave,ratio}=p;
   const [help,setHelp]=useState(false), [allDesigns,setAllDesigns]=useState(false), [editOpen,setEditOpen]=useState(true);
@@ -1283,6 +1366,7 @@ function App(){
   const [loopOn,setLoopOn]=useState(true); const loopRef=useRef(true); loopRef.current=loopOn;
   const [reportOpen,setReportOpen]=useState(true); const [tourAsk,setTourAsk]=useState(()=>!tourSeen()); const [tourStep,setTourStep]=useState(null); const genRef=useRef(null);
   const [imgErr,setImgErr]=useState('');
+  const [music,setMusic]=useState(null),[mStart,setMStart]=useState(0);
   const [bgmVol,setBgmVol]=useState(.6),[sfxVol,setSfxVol]=useState(.8),[sfxOn,setSfxOn]=useState(true);
   const [status,_setStatus]=useState('idle'); const statusRef=useRef('idle'); const setStatus=s=>{statusRef.current=s;_setStatus(s);};
   const [hasPlayed,setHasPlayed]=useState(false);
@@ -1310,6 +1394,8 @@ function App(){
   useEffect(()=>{eng.current.setSfxVol(sfxVol);},[sfxVol]);
   useEffect(()=>{eng.current.sfxOn=sfxOn;},[sfxOn]);
   useEffect(()=>{ if(tRef.current>tl.dur) tRef.current=0; },[tl]);
+  useEffect(()=>{ if(music&&mStart>Math.max(0,music.dur-tl.dur)) setMStart(Math.max(0,Math.round((music.dur-tl.dur)*10)/10)); },[music,tl.dur]);
+  useEffect(()=>{ const e=eng.current; e.setCustom(music?{buf:music.buf,start:mStart}:null); if(music&&e.ctx&&e.playing&&statusRef.current!=='rendering') e.playCustom(tRef.current,TLref.current.dur); },[music,mStart,tl.dur]);
 
   /* master clock */
   useEffect(()=>{
@@ -1318,7 +1404,7 @@ function App(){
     const loop=now=>{
       const st_=statusRef.current, TL=TLref.current; const dt=Math.min(st_==='rendering'?.5:.1,(now-last)/1000); last=now;
       if(st_==='playing'||st_==='rendering'){ const prev=tRef.current; let nt=prev+dt;
-        if(st_==='playing'&&nt>=TL.dur){ if(loopRef.current){nt-=TL.dur;loopIdx.current++;fire(-1,nt);} else {fire(prev,TL.dur);nt=TL.dur;eng.current.endAndReset();statusRef.current='paused';_setStatus('paused');} } else fire(prev,nt);
+        if(st_==='playing'&&nt>=TL.dur){ if(loopRef.current){nt-=TL.dur;loopIdx.current++;fire(-1,nt);if(eng.current.custom)eng.current.playCustom(nt,TL.dur);} else {fire(prev,TL.dur);nt=TL.dur;eng.current.endAndReset();statusRef.current='paused';_setStatus('paused');} } else fire(prev,nt);
         tRef.current=nt;
         { const endsHere=st_==='rendering'||!loopRef.current, endT=st_==='rendering'?TL.dur+END_PAD:TL.dur, FL=1.6, e=eng.current;
           if(endsHere&&nt>=endT-FL&&nt<endT){ e.fadeOutAll(Math.max(.2,endT-nt)); }
@@ -1341,14 +1427,15 @@ function App(){
   /* transport */
   const play=()=>{ setPtEditMode(false); const e=eng.current,s=statusRef.current; e.init(); e.sfxOn=sfxOn; e.setBgmVol(bgmVol); e.setSfxVol(sfxVol); e.setMusic(STYLES[Sref.current.style].music);
     if(s==='playing'||s==='rendering')return;
-    if(s==='paused'){ if(tRef.current>=TLref.current.dur-.01)tRef.current=0; if(e.playing)e.resume(); else e.start(); }
-    else { tRef.current=0; loopIdx.current=0; e.start(); }
+    if(s==='paused'){ let re=false; if(tRef.current>=TLref.current.dur-.01){tRef.current=0;re=true;} if(e.playing){e.resume(); if(re)syncMusic();} else {e.start(); syncMusic();} }
+    else { tRef.current=0; loopIdx.current=0; e.start(); syncMusic(); }
     setStatus('playing'); setHasPlayed(true);};
   const pause=()=>{if(statusRef.current==='playing'){eng.current.pause();setStatus('paused');}};
   const togglePlay=()=>statusRef.current==='playing'?pause():play();
-  const toStart=()=>{tRef.current=0;loopIdx.current=0;if(statusRef.current==='idle')setStatus('paused');};
-  const seek=s=>{if(statusRef.current==='rendering')return; tRef.current=Math.min(s,TLref.current.dur-.001); if(eng.current.fading&&statusRef.current==='playing')eng.current.restoreMaster(.3); if(statusRef.current==='idle')setStatus('paused');};
-  const restartIfActive=()=>{const e=eng.current,s=statusRef.current; if(s==='idle')return false; tRef.current=0; loopIdx.current=0; if(s==='paused'){ if(e.playing)e.resume(); else e.start(); setStatus('playing'); setHasPlayed(true);} return true;};
+  const syncMusic=()=>{const e=eng.current; if(e.custom&&e.playing) e.playCustom(tRef.current,TLref.current.dur);};
+  const toStart=()=>{tRef.current=0;loopIdx.current=0;if(statusRef.current==='idle')setStatus('paused'); syncMusic();};
+  const seek=s=>{if(statusRef.current==='rendering')return; tRef.current=Math.min(s,TLref.current.dur-.001); syncMusic(); if(eng.current.fading&&statusRef.current==='playing')eng.current.restoreMaster(.3); if(statusRef.current==='idle')setStatus('paused');};
+  const restartIfActive=()=>{const e=eng.current,s=statusRef.current; if(s==='idle')return false; tRef.current=0; loopIdx.current=0; if(s==='paused'){ if(e.playing)e.resume(); else e.start(); setStatus('playing'); setHasPlayed(true);} syncMusic(); return true;};
   const changeStyle=k=>{setStyle(k); Sref.current.style=k; const e=eng.current; e.init(); e.setMusic(STYLES[k].music); if(!restartIfActive()) e.preview(STYLES[k].sfx);};
   const showStill=()=>{ const T=TLref.current; const cs=(T.cues||[]).filter(c=>c.k!=='outro'&&!/아웃트로/.test(c.label||'')); const lc=cs.length?cs[cs.length-1].t:T.dur*.5; const t=Math.max(0,Math.min(T.dur-1.2,lc+1.2)); if(statusRef.current==='playing'){ eng.current.pause(); setStatus('paused'); } seek(t); };
   const setStyleStill=k=>{ setStyle(k); Sref.current.style=k; const e=eng.current; e.init(); e.setMusic(STYLES[k].music); showStill(); };
@@ -1382,7 +1469,7 @@ function App(){
   const loadFileRef=useRef(); loadFileRef.current=loadFile;
   const doApply=cfg=>{ const src=pending||applied; if(!src)return; setApplied({...cfg,img:src.img,url:src.url,name:src.name}); setPending(null); setShowApply(false); tRef.current=0; loopIdx.current=0; if(statusRef.current==='idle'&&cfg.mode==='poster'){} };
   const clearImage=()=>{ setApplied(null); setPending(null); tRef.current=0; };
-  const doReset=()=>{ setAskReset(false); if(statusRef.current==='rendering')return; eng.current.stop(); tRef.current=0; loopIdx.current=0; curCueRef.current=-1; setCurCue(-1); setHasPlayed(false); setStatus('idle');
+  const doReset=()=>{ setAskReset(false); if(statusRef.current==='rendering')return; eng.current.stop(); setMusic(null); setMStart(0); tRef.current=0; loopIdx.current=0; curCueRef.current=-1; setCurCue(-1); setHasPlayed(false); setStatus('idle');
     if(tab==='prompt'){ setPtEditMode(false); setPtEditsBy({'169':{},'916':{}}); histRef.current=[]; setCanUndo(false); setPtText(''); setPtSpec(null); setPtDesign('auto'); setPtUsed(null); setPtPhoto(null); setPtResult(null); setPtMsg(null); setPtVariant(0); setPtConverted(false); setPtBusy(false); }
     else { setDept(''); setApplied(null); setPending(null); setShowApply(false); setImgErr(''); applyPreset(P0); } };
 
@@ -1403,12 +1490,19 @@ function App(){
     rec.onstop=()=>{const blob=new Blob(chunks,{type:isMp4?'video/mp4':'video/webm'});const url=URL.createObjectURL(blob);download(url,name);const rd=new FileReader();rd.onload=()=>setRender(r=>r?{...r,phase:'done',url,purl:String(rd.result),size:blob.size}:r);rd.onerror=()=>setRender(r=>r?{...r,phase:'done',url,purl:url,size:blob.size}:r);rd.readAsDataURL(blob);};
     recRef.current=c; recorderRef.current=rec; tRef.current=0; loopIdx.current=0;
     setRender({phase:'rendering',W,H,ext,name,fmt,dur:TL.dur});
-    e.setMonitor(.45); e.stop(); e.setMusic(STYLES[S.style].music); e.start(); setStatus('rendering'); setHasPlayed(true); rec.start(250);
+    e.setMonitor(.45); e.stop(); e.setMusic(STYLES[S.style].music); e.start(); if(e.custom)e.playCustom(0,TL.dur); setStatus('rendering'); setHasPlayed(true); rec.start(250);
   };
   function finishRender(){statusRef.current='idle';_setStatus('idle');const rec=recorderRef.current;try{if(rec&&rec.state!=='inactive'){rec.requestData&&rec.requestData();rec.stop();}}catch(e){}eng.current.endAndReset();eng.current.setMonitor(1);tRef.current=0;}
   const cancelRender=()=>{const rec=recorderRef.current;if(rec){rec.onstop=null;try{rec.stop();}catch(e){}}statusRef.current='idle';setStatus('idle');eng.current.stop();eng.current.setMonitor(1);tRef.current=0;recRef.current=null;setRender(null);};
   const closeRender=()=>{if(render&&render.url)URL.revokeObjectURL(render.url);recRef.current=null;setRender(null);};
 
+  const pauseMain=()=>{ if(statusRef.current==='playing'){eng.current.pause();setStatus('paused');} };
+  const soundGroup=<Group title="소리 조절">
+            <div className="mix"><span>🎵 BGM</span><input type="range" min="0" max="1" step="0.01" value={bgmVol} onChange={e=>setBgmVol(+e.target.value)}/><span>{Math.round(bgmVol*100)}%</span></div>
+            <div className="mix"><span>🔔 효과음</span><input type="range" min="0" max="1.5" step="0.01" value={sfxVol} onChange={e=>setSfxVol(+e.target.value)} disabled={!sfxOn}/><span>{Math.round(sfxVol/1.5*100)}%</span></div>
+            <div className="toggle"><span>등장 효과음 (SFX) 사용</span><button className={`swt ${sfxOn?'on':''}`} onClick={()=>setSfxOn(s=>!s)} aria-label="효과음 토글"/></div>
+            <MusicPicker music={music} setMusic={setMusic} start={mStart} setStart={setMStart} len={tl.dur} eng={eng} onBusy={pauseMain}/>
+          </Group>;
   const fhd=ratio==='169'?19.2:10.8*1.85, px=v=>Math.round(v*fhd);
   const statusTxt={idle:'준비됨',playing:'재생 중',paused:'일시정지',rendering:'비디오 파일 생성 중'}[status];
   const presetList=presetsOpen?PRESETS:PRESETS.slice(0,VISIBLE_PRESETS);
@@ -1512,12 +1606,8 @@ function App(){
             </div>
           </Group>
 
-          <Group title="소리 조절">
-            <div className="mix"><span>🎵 BGM</span><input type="range" min="0" max="1" step="0.01" value={bgmVol} onChange={e=>setBgmVol(+e.target.value)}/><span>{Math.round(bgmVol*100)}%</span></div>
-            <div className="mix"><span>🔔 효과음</span><input type="range" min="0" max="1.5" step="0.01" value={sfxVol} onChange={e=>setSfxVol(+e.target.value)} disabled={!sfxOn}/><span>{Math.round(sfxVol/1.5*100)}%</span></div>
-            <div className="toggle"><span>등장 효과음 (SFX) 사용</span><button className={`swt ${sfxOn?'on':''}`} onClick={()=>setSfxOn(s=>!s)} aria-label="효과음 토글"/></div>
-          </Group>
           </>}
+          {soundGroup}
         </div>
       </aside>
 
@@ -1557,7 +1647,7 @@ function App(){
             <ul className="chk">{[
               ['병원 공식 컬러·여백 적용 완료',`공식 로고 헤더 · ${st.name} 팔레트 · 안전여백 6%`],
               ['고령 환자 가독성 폰트 크기 적용',posterOn?'포스터 챕터 확대 표시 · 챕터당 3초 이상 노출':`타이틀 ${px((ratio==='169'?4.7:4.4)*(st.tsz||1))}px · 본문 최소 ${px(1.65)}px (FHD 기준)`],
-              ['등장 효과음 및 BGM 자동 믹싱 완료',`BGM ${MUSIC[st.music].bpm}BPM 루프 · 효과음 ${tl.cues.length}개 큐 싱크 · 마스터 컴프레서`],
+              ['등장 효과음 및 BGM 자동 믹싱 완료',`${music?`내 음악 ${fmtT(music.dur<tl.dur?0:mStart)}~${fmtT((music.dur<tl.dur?0:mStart)+tl.dur)} 구간`:`BGM ${MUSIC[st.music].bpm}BPM 루프`} · 효과음 ${tl.cues.length}개 큐 싱크 · 마스터 컴프레서`],
             ].map(([a,b],i)=><li key={i} className={hasPlayed?'on':''} style={{transitionDelay:hasPlayed?(.3+i*.45)+'s':'0s'}}>
               <span className="ck" style={{transitionDelay:hasPlayed?(.3+i*.45)+'s':'0s'}}><svg viewBox="0 0 24 24" style={{transitionDelay:hasPlayed?(.5+i*.45)+'s':'0s'}}><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
               <span>✅ {a}<small>{b}</small></span></li>)}</ul>
@@ -1572,7 +1662,7 @@ function App(){
               <dt>디자인 샘플</dt><dd style={{color:st.light?'#ddd':st.acc}}>{st.name}</dd>
               <dt>화면 비율</dt><dd>{ratio==='169'?'가로형 영상':'세로형 영상'}</dd>
               <dt>소스</dt><dd>{posterOn?(SRC.motion==='elements'&&SRC.elems?'포스터 · 요소별 모션':`포스터 · ${SRC.cuts.length+1}챕터`):applied?'배경 이미지 + 텍스트':'디자인 템플릿'}</dd>
-              <dt>BGM</dt><dd>{st.desc.split(' · ').slice(-1)[0]}</dd>
+              <dt>BGM</dt><dd title={music?music.name:''}>{music?'내 음악 · '+music.name.replace(/\.[^.]+$/,'').slice(0,14):st.desc.split(' · ').slice(-1)[0]}</dd>
               <dt>재생 방식</dt><dd>{loopOn?'반복 재생':'1회 재생'}</dd>
               <dt>엔딩</dt><dd>{endFade?'페이드 아웃':'마지막 화면 유지'}</dd>
               <dt>러닝타임</dt><dd>{tl.dur.toFixed(1)}초</dd>
@@ -1596,7 +1686,7 @@ function App(){
       <div className="mf"><button className="btn" onClick={()=>setAskEdit(null)}>취소</button><button className="btn cta" autoFocus onClick={()=>{ const f=askEdit; setAskEdit(null); f(); }}>계속</button></div></div></div>}
     {askReset&&<div className="modal" onClick={e=>{if(e.target===e.currentTarget)setAskReset(false);}}><div className="mcard rcard">
       <div className="mh">초기화</div>
-      <div className="mb"><div className="rq">초기화 하시겠습니까?</div><div className="rd">{tab==='prompt'?'숙련자용 탭의 입력 텍스트, 첨부 사진, 생성된 포스터와 영상이 모두 지워집니다. (API 키·모델 선택은 유지)':'입문자용 탭의 부서명, 업로드한 이미지, 텍스트 초안, 디자인 샘플·아이콘이 처음 상태로 돌아갑니다.'}</div></div>
+      <div className="mb"><div className="rq">초기화 하시겠습니까?</div><div className="rd">{tab==='prompt'?'숙련자용 탭의 입력 텍스트, 첨부 사진, 생성된 포스터와 영상이 모두 지워집니다. (API 키·모델 선택은 유지) 넣은 내 음악도 해제됩니다.':'입문자용 탭의 부서명, 업로드한 이미지, 텍스트 입력, 디자인 샘플·아이콘이 처음 상태로 돌아갑니다. 넣은 내 음악도 해제됩니다.'}</div></div>
       <div className="mf"><button className="btn" onClick={()=>setAskReset(false)}>취소</button><button className="btn cta" autoFocus onClick={doReset}>초기화</button></div></div></div>}
     {showApply&&src&&<ApplyModal img={src.img} url={src.url} name={src.name} init={pending?null:applied} onCancel={()=>setShowApply(false)} onApply={doApply}/>}
     {render&&<RenderModal r={render} recCanvas={recRef.current} progRef={progRef} pctRef={pctRef} eng={eng.current} onCancel={cancelRender} onClose={closeRender} onDownload={()=>download(render.url,render.name)}/>}

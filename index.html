@@ -475,6 +475,25 @@ li.on .ck svg{stroke-dashoffset:0}
 .ptex .btn{height:30px;padding:0 8px;font-size:12px;font-weight:700;justify-content:center;color:#eaf1ff;background:rgba(45,127,249,.16);border:1px solid rgba(45,127,249,.55)}
 .ptex .btn:hover{background:#2D7FF9;border-color:#2D7FF9;color:#fff}
 .mood.auto{border-color:var(--acc);border-style:dashed}
+/* user music picker */
+.mus{margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd)}
+.mus-add{width:100%;height:38px;justify-content:center;gap:8px;font-weight:700;border-style:dashed}
+.mus-add small{font-weight:500;opacity:.6;font-size:11px}
+.mus-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;margin-bottom:6px}
+.mus-h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mus-h span{opacity:.6;font-variant-numeric:tabular-nums;flex:none}
+.mus-w{position:relative;height:56px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--bd);cursor:pointer;touch-action:none;user-select:none;overflow:hidden}
+.mus-w.short{cursor:default}
+.mus-w canvas{position:absolute;inset:0;width:100%;height:100%}
+.mus-sel{position:absolute;top:0;bottom:0;background:rgba(45,127,249,.28);border:2px solid #2d7ff9;border-radius:5px;cursor:grab;box-sizing:border-box}
+.mus-w:active .mus-sel{cursor:grabbing}
+.mus-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;display:none;pointer-events:none;box-shadow:0 0 4px rgba(255,255,255,.8)}
+.mus-t{font-size:11.5px;margin:6px 0 8px;opacity:.85}
+.mus-t b{color:#7fb2ff;font-variant-numeric:tabular-nums}
+.mus-b{display:flex;flex-wrap:wrap;gap:6px}
+.mus-b .btn{height:30px;font-size:12px;padding:0 10px}
+.mus-n{font-size:11px;opacity:.6;margin-top:8px;line-height:1.45}
+.mus-e{font-size:12px;color:#fca5a5;margin-top:6px}
 </style></head><body><div id="root"></div>
 <script>//---------------------------------------------------------------------
 //
@@ -3133,6 +3152,7 @@ const MUSIC = {
     bpm: 128
   }
 };
+const CUSTOM_GAIN = .75;
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -3173,6 +3193,9 @@ class SoundEngine {
     this.verb.buffer = this.impulse(2.4, 2.6);
     this.send = ctx.createGain();
     this.send.gain.value = .28;
+    this.cbus = ctx.createGain();
+    this.cbus.gain.value = 0;
+    this.cbus.connect(this.master);
     this.bgm.connect(this.master);
     this.sfx.connect(this.master);
     this.bgm.connect(this.send);
@@ -3940,10 +3963,61 @@ class SoundEngine {
   seq() {
     const spb = 60 / MUSIC[this.music].bpm / 4;
     while (this.nextTime < this.ctx.currentTime + .12) {
-      this.playStep(this.step, this.nextTime);
+      if (!this.custom) this.playStep(this.step, this.nextTime);
       this.nextTime += spb;
       this.step++;
     }
+  }
+  /* --- user music: a chosen [start, start+len) window of an uploaded track, kept in sync with the video clock --- */
+  setCustom(c) {
+    this.custom = c && c.buf ? c : null;
+    if (!this.custom) this.stopCustom(.15);
+  }
+  stopCustom(fade = .08) {
+    const c = this.csrc;
+    this.csrc = null;
+    if (!c || !this.ctx) return;
+    const n = this.ctx.currentTime;
+    try {
+      c.g.gain.cancelScheduledValues(n);
+      c.g.gain.setValueAtTime(c.g.gain.value, n);
+      c.g.gain.linearRampToValueAtTime(0, n + fade);
+      c.s.stop(n + fade + .05);
+    } catch (e) {}
+  }
+  playCustom(t, len) {
+    if (!this.ctx) return;
+    this.stopCustom();
+    const c = this.custom;
+    if (!c) return;
+    const ctx = this.ctx,
+      buf = c.buf,
+      n = ctx.currentTime + .02;
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    const g = ctx.createGain();
+    s.connect(g);
+    g.connect(this.cbus);
+    let off;
+    if (buf.duration < len + .05) {
+      s.loop = true;
+      s.loopStart = 0;
+      s.loopEnd = buf.duration;
+      off = t % buf.duration;
+    } else off = Math.min(buf.duration - .01, c.start + t);
+    const FI = .35,
+      FO = Math.min(1.4, len * .15),
+      left = len - t;
+    g.gain.setValueAtTime(0, n);
+    if (t < FI) g.gain.linearRampToValueAtTime(1, n + FI - t);else g.gain.linearRampToValueAtTime(1, n + .06);
+    if (left > FO) g.gain.setValueAtTime(1, n + left - FO);
+    g.gain.linearRampToValueAtTime(0, n + Math.max(.08, left));
+    s.start(n, off);
+    s.stop(n + Math.max(.1, left) + .1);
+    this.csrc = {
+      s,
+      g
+    };
   }
   /* fades: BGM fades in on start; master fades on pause / end so nothing cuts abruptly */
   ramp(param, to, dur) {
@@ -3968,6 +4042,9 @@ class SoundEngine {
     g.cancelScheduledValues(n);
     g.setValueAtTime(.0001, n);
     g.linearRampToValueAtTime(this.bgmVol * .7, n + 1.6);
+    const cg = this.cbus.gain;
+    cg.cancelScheduledValues(n);
+    cg.setValueAtTime(this.bgmVol * CUSTOM_GAIN, n);
     this.timer = setInterval(() => this.seq(), 25);
   }
   stop(fade = .8) {
@@ -3975,6 +4052,7 @@ class SoundEngine {
     clearInterval(this.timer);
     this.playing = false;
     this.ramp(this.bgm.gain, 0, fade);
+    this.stopCustom(fade);
   }
   fadeOutAll(dur) {
     if (!this.ctx || this.fading) return;
@@ -4019,7 +4097,10 @@ class SoundEngine {
   }
   setBgmVol(v) {
     this.bgmVol = v;
-    if (this.bgm && this.playing) this.bgm.gain.setTargetAtTime(v * .7, this.ctx.currentTime, .05);
+    if (this.bgm && this.playing) {
+      this.bgm.gain.setTargetAtTime(v * .7, this.ctx.currentTime, .05);
+      this.cbus.gain.setTargetAtTime(v * CUSTOM_GAIN, this.ctx.currentTime, .05);
+    }
   }
   setSfxVol(v) {
     this.sfxVol = v;
@@ -6922,19 +7003,50 @@ function drawPoster(g, W, H, t, S, A, st, TL) {
     availH = bottom - top;
   const outA = S.endFade !== false && tt >= TL.outT ? 1 - cl((tt - TL.outT) / .8) : 1,
     n = P.chapters.length;
+  /* card = shadow + white base + image. Fully opaque it is drawn directly; while fading it is first flattened into an
+     offscreen layer and that layer is faded as one piece (otherwise the white base bleeds through the half-transparent image = white flicker) */
   const card = (sx, sy, sw, sh, dx, dy, dw, dh, alpha, radius) => {
     if (alpha <= 0) return;
+    const paint = (c, x, y, sh_) => {
+      c.save();
+      if (sh_) {
+        c.shadowColor = 'rgba(0,0,0,.5)';
+        c.shadowBlur = 3 * cq;
+        c.shadowOffsetY = 1 * cq;
+      }
+      rr(c, x, y, dw, dh, radius);
+      c.fillStyle = '#fff';
+      c.fill();
+      c.shadowColor = 'transparent';
+      c.clip();
+      c.drawImage(img, sx, sy, sw, sh, x, y, dw, dh);
+      c.restore();
+    };
+    if (alpha >= .999) {
+      paint(g, dx, dy, true);
+      return;
+    }
+    const ks = Math.max(1, Math.abs(g.getTransform().a)),
+      pd = 6 * cq,
+      lw = Math.ceil((dw + 2 * pd) * ks),
+      lh = Math.ceil((dh + 2 * pd) * ks);
+    let L = drawPoster._layer;
+    if (!L) {
+      L = drawPoster._layer = document.createElement('canvas');
+    }
+    if (L.width < lw || L.height < lh) {
+      L.width = Math.max(L.width, lw);
+      L.height = Math.max(L.height, lh);
+    }
+    const lg = L.getContext('2d');
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.clearRect(0, 0, lw, lh);
+    lg.setTransform(ks, 0, 0, ks, 0, 0);
+    paint(lg, pd, pd, true);
+    lg.setTransform(1, 0, 0, 1, 0, 0);
     g.save();
     g.globalAlpha = alpha;
-    g.shadowColor = 'rgba(0,0,0,.5)';
-    g.shadowBlur = 3 * cq;
-    g.shadowOffsetY = 1 * cq;
-    rr(g, dx, dy, dw, dh, radius);
-    g.fillStyle = '#fff';
-    g.fill();
-    g.shadowColor = 'transparent';
-    g.clip();
-    g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    g.drawImage(L, 0, 0, lw, lh, dx - pd, dy - pd, lw / ks, lh / ks);
     g.restore();
   };
   let active = 0;
@@ -10581,7 +10693,7 @@ function ApplyModal({
     onClick: () => setMode('bg')
   }, /*#__PURE__*/React.createElement("span", {
     className: "rd"
-  }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "배경 이미지로 사용"), /*#__PURE__*/React.createElement("small", null, "이미지를 배경(카메라 줌인)으로 깔고, 텍스트 초안을 그 위에 모션그래픽으로 얹습니다.")))), mode === 'poster' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("label", {
+  }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "배경 이미지로 사용"), /*#__PURE__*/React.createElement("small", null, "이미지를 배경(카메라 줌인)으로 깔고, 입력한 텍스트를 그 위에 모션그래픽으로 얹습니다.")))), mode === 'poster' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("label", {
     className: "f",
     style: {
       marginTop: 0
@@ -10792,6 +10904,311 @@ function RenderModal({
 }
 
 /* ================================================================ PROMPT PANEL */
+
+/* ================================================================ USER MUSIC (upload + window picker) */
+const fmtT = v => {
+  v = Math.max(0, v);
+  const m = Math.floor(v / 60),
+    x = Math.floor(v % 60);
+  return `${m}:${String(x).padStart(2, '0')}`;
+};
+function analyzeTrack(buf) {
+  const ch = [buf.getChannelData(0)].concat(buf.numberOfChannels > 1 ? [buf.getChannelData(1)] : []),
+    N = buf.length,
+    B = 480,
+    peaks = new Float32Array(B);
+  for (let b = 0; b < B; b++) {
+    let mx = 0;
+    const a = Math.floor(b * N / B),
+      z = Math.floor((b + 1) * N / B),
+      st = Math.max(1, Math.floor((z - a) / 400));
+    for (let i = a; i < z; i += st) {
+      for (const c of ch) {
+        const v = Math.abs(c[i]);
+        if (v > mx) mx = v;
+      }
+    }
+    peaks[b] = mx;
+  }
+  const hop = Math.round(buf.sampleRate * .1),
+    R = Math.ceil(N / hop),
+    rms = new Float32Array(R);
+  for (let r = 0; r < R; r++) {
+    let s = 0,
+      n = 0;
+    const a = r * hop,
+      z = Math.min(N, a + hop);
+    for (let i = a; i < z; i += 4) {
+      const v = ch[0][i];
+      s += v * v;
+      n++;
+    }
+    rms[r] = Math.sqrt(s / Math.max(1, n));
+  }
+  const pm = Math.max(...peaks) || 1;
+  for (let b = 0; b < B; b++) peaks[b] /= pm;
+  return {
+    peaks,
+    rms
+  };
+}
+function findHighlight(m, len) {
+  // window (len s) with the most sustained energy; small bias to start on a rise
+  const r = m.rms,
+    w = Math.max(1, Math.round(len / .1)),
+    maxS = Math.max(0, r.length - w);
+  if (maxS <= 0) return 0;
+  let s = 0;
+  for (let i = 0; i < w; i++) s += r[i];
+  let best = -1,
+    bi = 0;
+  for (let i = 0; i <= maxS; i++) {
+    if (i > 0) s += r[i + w - 1] - r[i - 1];
+    const rise = (r[i + 2] || 0) - (r[Math.max(0, i - 3)] || 0);
+    const sc = s / w + rise * .6;
+    if (sc > best) {
+      best = sc;
+      bi = i;
+    }
+  }
+  return Math.min(m.dur - len, bi * .1);
+}
+function MusicPicker({
+  music,
+  setMusic,
+  start,
+  setStart,
+  len,
+  eng,
+  onBusy
+}) {
+  const fRef = useRef(null),
+    cvRef = useRef(null),
+    wrapRef = useRef(null),
+    headRef = useRef(null),
+    pv = useRef(null),
+    drag = useRef(null);
+  const [err, setErr] = useState(''),
+    [loading, setLoading] = useState(false),
+    [prev, setPrev] = useState(false);
+  const maxS = music ? Math.max(0, music.dur - len) : 0,
+    short = music && music.dur < len + .05;
+  const load = async f => {
+    setErr('');
+    if (!f) return;
+    if (!/^audio\//.test(f.type) && !/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(f.name || '')) {
+      setErr('MP3·WAV·M4A 음악 파일만 넣을 수 있습니다.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const e = eng.current;
+      e.init();
+      const ab = await f.arrayBuffer();
+      const buf = await new Promise((ok, no) => {
+        const pr = e.ctx.decodeAudioData(ab, ok, no);
+        if (pr && pr.then) pr.then(ok, no);
+      });
+      const an = analyzeTrack(buf);
+      stopPrev();
+      setMusic({
+        name: f.name,
+        buf,
+        dur: buf.duration,
+        ...an
+      });
+      setStart(0);
+    } catch (x) {
+      setErr('이 음악 파일은 열 수 없습니다. MP3나 WAV로 저장해서 다시 넣어 주세요.');
+    }
+    setLoading(false);
+  };
+  useEffect(() => {
+    const c = cvRef.current;
+    if (!c || !music) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1),
+      W = c.clientWidth,
+      H = c.clientHeight;
+    c.width = W * dpr;
+    c.height = H * dpr;
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    g.clearRect(0, 0, W, H);
+    const P = music.peaks,
+      n = P.length,
+      bw = W / n;
+    g.fillStyle = 'rgba(150,170,200,.55)';
+    for (let i = 0; i < n; i++) {
+      const h = Math.max(1, P[i] * (H - 4));
+      g.fillRect(i * bw, (H - h) / 2, Math.max(1, bw - .6), h);
+    }
+  }, [music]);
+  const stopPrev = () => {
+    const p = pv.current;
+    pv.current = null;
+    setPrev(false);
+    if (p) {
+      cancelAnimationFrame(p.raf);
+      try {
+        const n = p.ctx.currentTime;
+        p.g.gain.cancelScheduledValues(n);
+        p.g.gain.setValueAtTime(p.g.gain.value, n);
+        p.g.gain.linearRampToValueAtTime(0, n + .12);
+        p.s.stop(n + .15);
+      } catch (e) {}
+    }
+    if (headRef.current) headRef.current.style.display = 'none';
+  };
+  useEffect(() => () => stopPrev(), []);
+  useEffect(() => {
+    if (pv.current) stopPrev();
+  }, [start, len, music]);
+  const preview = () => {
+    if (pv.current) {
+      stopPrev();
+      return;
+    }
+    if (!music) return;
+    onBusy && onBusy();
+    const e = eng.current;
+    e.init();
+    const ctx = e.ctx;
+    if (ctx.state === 'suspended') {
+      e.userPaused = false;
+      ctx.resume();
+    }
+    const s = ctx.createBufferSource();
+    s.buffer = music.buf;
+    const g = ctx.createGain();
+    s.connect(g);
+    g.connect(e.ui);
+    const n = ctx.currentTime + .03,
+      L = short ? Math.min(len, music.dur) : len,
+      off = short ? 0 : start;
+    g.gain.setValueAtTime(0, n);
+    g.gain.linearRampToValueAtTime(.8, n + .3);
+    g.gain.setValueAtTime(.8, n + Math.max(.3, L - 1));
+    g.gain.linearRampToValueAtTime(0, n + L);
+    s.start(n, off);
+    s.stop(n + L + .05);
+    const p = {
+      s,
+      g,
+      ctx,
+      t0: n,
+      raf: 0
+    };
+    pv.current = p;
+    setPrev(true);
+    s.onended = () => {
+      if (pv.current === p) stopPrev();
+    };
+    const tick = () => {
+      if (pv.current !== p) return;
+      const el = headRef.current;
+      if (el && music) {
+        const x = (off + Math.max(0, ctx.currentTime - n)) / music.dur * 100;
+        el.style.display = 'block';
+        el.style.left = x + '%';
+      }
+      p.raf = requestAnimationFrame(tick);
+    };
+    p.raf = requestAnimationFrame(tick);
+  };
+  const toSec = ev => {
+    const r = wrapRef.current.getBoundingClientRect();
+    return cl((ev.clientX - r.left) / r.width) * music.dur;
+  };
+  const down = ev => {
+    if (!music || short) return;
+    ev.preventDefault();
+    const t = toSec(ev);
+    let s0 = start;
+    if (t < start || t > start + len) {
+      s0 = Math.max(0, Math.min(maxS, t - len / 2));
+      setStart(s0);
+    }
+    drag.current = {
+      dx: t - s0
+    };
+    wrapRef.current.setPointerCapture && wrapRef.current.setPointerCapture(ev.pointerId);
+  };
+  const move = ev => {
+    if (!drag.current) return;
+    const t = toSec(ev);
+    setStart(Math.round(Math.max(0, Math.min(maxS, t - drag.current.dx)) * 10) / 10);
+  };
+  const up = () => {
+    drag.current = null;
+  };
+  const left = music ? short ? 0 : start / music.dur * 100 : 0,
+    width = music ? Math.min(100, len / music.dur * 100) : 0;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "mus"
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: fRef,
+    type: "file",
+    accept: "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac",
+    style: {
+      display: 'none'
+    },
+    onChange: e => {
+      load(e.target.files[0]);
+      e.target.value = '';
+    }
+  }), !music ? /*#__PURE__*/React.createElement("button", {
+    className: "btn mus-add",
+    disabled: loading,
+    onClick: () => fRef.current.click()
+  }, loading ? '음악 불러오는 중…' : '🎵 내 음악 넣기', /*#__PURE__*/React.createElement("small", null, "MP3 · WAV · M4A")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "mus-h"
+  }, /*#__PURE__*/React.createElement("b", {
+    title: music.name
+  }, "🎵 ", music.name), /*#__PURE__*/React.createElement("span", null, fmtT(music.dur))), /*#__PURE__*/React.createElement("div", {
+    className: `mus-w ${short ? 'short' : ''}`,
+    ref: wrapRef,
+    onPointerDown: down,
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: up
+  }, /*#__PURE__*/React.createElement("canvas", {
+    ref: cvRef
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "mus-sel",
+    style: {
+      left: left + '%',
+      width: width + '%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "mus-head",
+    ref: headRef
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "mus-t"
+  }, short ? /*#__PURE__*/React.createElement("span", null, "곡이 영상(", len.toFixed(1), "초)보다 짧아 처음부터 반복됩니다") : /*#__PURE__*/React.createElement("span", null, "사용 구간 ", /*#__PURE__*/React.createElement("b", null, fmtT(start), " ~ ", fmtT(start + len)), " · 파란 창을 좌우로 끌어서 고르세요")), /*#__PURE__*/React.createElement("div", {
+    className: "mus-b"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: preview
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: prev ? IC.pause : IC.play
+  }), prev ? '멈춤' : '구간 미리 듣기'), !short && /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => setStart(Math.round(findHighlight(music, len) * 10) / 10)
+  }, "✨ 하이라이트 자동 찾기"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => fRef.current.click()
+  }, "다른 곡"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => {
+      stopPrev();
+      setMusic(null);
+    }
+  }, "해제")), /*#__PURE__*/React.createElement("div", {
+    className: "mus-n"
+  }, "자동 배경음악 대신 이 곡이 깔립니다 (효과음은 그대로). 유튜브 등 외부 게시 시 음원 저작권을 꼭 확인하세요.")), err && /*#__PURE__*/React.createElement("div", {
+    className: "mus-e"
+  }, err));
+}
 function PromptPanel(p) {
   const {
     dept,
@@ -13341,6 +13758,8 @@ function App() {
   const [tourStep, setTourStep] = useState(null);
   const genRef = useRef(null);
   const [imgErr, setImgErr] = useState('');
+  const [music, setMusic] = useState(null),
+    [mStart, setMStart] = useState(0);
   const [bgmVol, setBgmVol] = useState(.6),
     [sfxVol, setSfxVol] = useState(.8),
     [sfxOn, setSfxOn] = useState(true);
@@ -13487,6 +13906,17 @@ function App() {
   useEffect(() => {
     if (tRef.current > tl.dur) tRef.current = 0;
   }, [tl]);
+  useEffect(() => {
+    if (music && mStart > Math.max(0, music.dur - tl.dur)) setMStart(Math.max(0, Math.round((music.dur - tl.dur) * 10) / 10));
+  }, [music, tl.dur]);
+  useEffect(() => {
+    const e = eng.current;
+    e.setCustom(music ? {
+      buf: music.buf,
+      start: mStart
+    } : null);
+    if (music && e.ctx && e.playing && statusRef.current !== 'rendering') e.playCustom(tRef.current, TLref.current.dur);
+  }, [music, mStart, tl.dur]);
 
   /* master clock */
   useEffect(() => {
@@ -13508,6 +13938,7 @@ function App() {
             nt -= TL.dur;
             loopIdx.current++;
             fire(-1, nt);
+            if (eng.current.custom) eng.current.playCustom(nt, TL.dur);
           } else {
             fire(prev, TL.dur);
             nt = TL.dur;
@@ -13594,12 +14025,23 @@ function App() {
     e.setMusic(STYLES[Sref.current.style].music);
     if (s === 'playing' || s === 'rendering') return;
     if (s === 'paused') {
-      if (tRef.current >= TLref.current.dur - .01) tRef.current = 0;
-      if (e.playing) e.resume();else e.start();
+      let re = false;
+      if (tRef.current >= TLref.current.dur - .01) {
+        tRef.current = 0;
+        re = true;
+      }
+      if (e.playing) {
+        e.resume();
+        if (re) syncMusic();
+      } else {
+        e.start();
+        syncMusic();
+      }
     } else {
       tRef.current = 0;
       loopIdx.current = 0;
       e.start();
+      syncMusic();
     }
     setStatus('playing');
     setHasPlayed(true);
@@ -13611,14 +14053,20 @@ function App() {
     }
   };
   const togglePlay = () => statusRef.current === 'playing' ? pause() : play();
+  const syncMusic = () => {
+    const e = eng.current;
+    if (e.custom && e.playing) e.playCustom(tRef.current, TLref.current.dur);
+  };
   const toStart = () => {
     tRef.current = 0;
     loopIdx.current = 0;
     if (statusRef.current === 'idle') setStatus('paused');
+    syncMusic();
   };
   const seek = s => {
     if (statusRef.current === 'rendering') return;
     tRef.current = Math.min(s, TLref.current.dur - .001);
+    syncMusic();
     if (eng.current.fading && statusRef.current === 'playing') eng.current.restoreMaster(.3);
     if (statusRef.current === 'idle') setStatus('paused');
   };
@@ -13633,6 +14081,7 @@ function App() {
       setStatus('playing');
       setHasPlayed(true);
     }
+    syncMusic();
     return true;
   };
   const changeStyle = k => {
@@ -13788,6 +14237,8 @@ function App() {
     setAskReset(false);
     if (statusRef.current === 'rendering') return;
     eng.current.stop();
+    setMusic(null);
+    setMStart(0);
     tRef.current = 0;
     loopIdx.current = 0;
     curCueRef.current = -1;
@@ -13936,6 +14387,7 @@ function App() {
     e.stop();
     e.setMusic(STYLES[S.style].music);
     e.start();
+    if (e.custom) e.playCustom(0, TL.dur);
     setStatus('rendering');
     setHasPlayed(true);
     rec.start(250);
@@ -13975,6 +14427,48 @@ function App() {
     recRef.current = null;
     setRender(null);
   };
+  const pauseMain = () => {
+    if (statusRef.current === 'playing') {
+      eng.current.pause();
+      setStatus('paused');
+    }
+  };
+  const soundGroup = /*#__PURE__*/React.createElement(Group, {
+    title: "소리 조절"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mix"
+  }, /*#__PURE__*/React.createElement("span", null, "🎵 BGM"), /*#__PURE__*/React.createElement("input", {
+    type: "range",
+    min: "0",
+    max: "1",
+    step: "0.01",
+    value: bgmVol,
+    onChange: e => setBgmVol(+e.target.value)
+  }), /*#__PURE__*/React.createElement("span", null, Math.round(bgmVol * 100), "%")), /*#__PURE__*/React.createElement("div", {
+    className: "mix"
+  }, /*#__PURE__*/React.createElement("span", null, "🔔 효과음"), /*#__PURE__*/React.createElement("input", {
+    type: "range",
+    min: "0",
+    max: "1.5",
+    step: "0.01",
+    value: sfxVol,
+    onChange: e => setSfxVol(+e.target.value),
+    disabled: !sfxOn
+  }), /*#__PURE__*/React.createElement("span", null, Math.round(sfxVol / 1.5 * 100), "%")), /*#__PURE__*/React.createElement("div", {
+    className: "toggle"
+  }, /*#__PURE__*/React.createElement("span", null, "등장 효과음 (SFX) 사용"), /*#__PURE__*/React.createElement("button", {
+    className: `swt ${sfxOn ? 'on' : ''}`,
+    onClick: () => setSfxOn(s => !s),
+    "aria-label": "효과음 토글"
+  })), /*#__PURE__*/React.createElement(MusicPicker, {
+    music: music,
+    setMusic: setMusic,
+    start: mStart,
+    setStart: setMStart,
+    len: tl.dur,
+    eng: eng,
+    onBusy: pauseMain
+  }));
   const fhd = ratio === '169' ? 19.2 : 10.8 * 1.85,
     px = v => Math.round(v * fhd);
   const statusTxt = {
@@ -14492,34 +14986,7 @@ function App() {
   }), "다른 이미지"), applied && /*#__PURE__*/React.createElement("button", {
     className: "btn",
     onClick: clearImage
-  }, "해제"))), /*#__PURE__*/React.createElement(Group, {
-    title: "소리 조절"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mix"
-  }, /*#__PURE__*/React.createElement("span", null, "🎵 BGM"), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "0",
-    max: "1",
-    step: "0.01",
-    value: bgmVol,
-    onChange: e => setBgmVol(+e.target.value)
-  }), /*#__PURE__*/React.createElement("span", null, Math.round(bgmVol * 100), "%")), /*#__PURE__*/React.createElement("div", {
-    className: "mix"
-  }, /*#__PURE__*/React.createElement("span", null, "🔔 효과음"), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "0",
-    max: "1.5",
-    step: "0.01",
-    value: sfxVol,
-    onChange: e => setSfxVol(+e.target.value),
-    disabled: !sfxOn
-  }), /*#__PURE__*/React.createElement("span", null, Math.round(sfxVol / 1.5 * 100), "%")), /*#__PURE__*/React.createElement("div", {
-    className: "toggle"
-  }, /*#__PURE__*/React.createElement("span", null, "등장 효과음 (SFX) 사용"), /*#__PURE__*/React.createElement("button", {
-    className: `swt ${sfxOn ? 'on' : ''}`,
-    onClick: () => setSfxOn(s => !s),
-    "aria-label": "효과음 토글"
-  })))))), /*#__PURE__*/React.createElement("section", {
+  }, "해제")))), soundGroup)), /*#__PURE__*/React.createElement("section", {
     className: "center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ctool"
@@ -14672,7 +15139,7 @@ function App() {
     }, "적용 완료") : '재생 대기'
   }, /*#__PURE__*/React.createElement("ul", {
     className: "chk"
-  }, [['병원 공식 컬러·여백 적용 완료', `공식 로고 헤더 · ${st.name} 팔레트 · 안전여백 6%`], ['고령 환자 가독성 폰트 크기 적용', posterOn ? '포스터 챕터 확대 표시 · 챕터당 3초 이상 노출' : `타이틀 ${px((ratio === '169' ? 4.7 : 4.4) * (st.tsz || 1))}px · 본문 최소 ${px(1.65)}px (FHD 기준)`], ['등장 효과음 및 BGM 자동 믹싱 완료', `BGM ${MUSIC[st.music].bpm}BPM 루프 · 효과음 ${tl.cues.length}개 큐 싱크 · 마스터 컴프레서`]].map(([a, b], i) => /*#__PURE__*/React.createElement("li", {
+  }, [['병원 공식 컬러·여백 적용 완료', `공식 로고 헤더 · ${st.name} 팔레트 · 안전여백 6%`], ['고령 환자 가독성 폰트 크기 적용', posterOn ? '포스터 챕터 확대 표시 · 챕터당 3초 이상 노출' : `타이틀 ${px((ratio === '169' ? 4.7 : 4.4) * (st.tsz || 1))}px · 본문 최소 ${px(1.65)}px (FHD 기준)`], ['등장 효과음 및 BGM 자동 믹싱 완료', `${music ? `내 음악 ${fmtT(music.dur < tl.dur ? 0 : mStart)}~${fmtT((music.dur < tl.dur ? 0 : mStart) + tl.dur)} 구간` : `BGM ${MUSIC[st.music].bpm}BPM 루프`} · 효과음 ${tl.cues.length}개 큐 싱크 · 마스터 컴프레서`]].map(([a, b], i) => /*#__PURE__*/React.createElement("li", {
     key: i,
     className: hasPlayed ? 'on' : '',
     style: {
@@ -14714,7 +15181,9 @@ function App() {
     style: {
       color: st.light ? '#ddd' : st.acc
     }
-  }, st.name), /*#__PURE__*/React.createElement("dt", null, "화면 비율"), /*#__PURE__*/React.createElement("dd", null, ratio === '169' ? '가로형 영상' : '세로형 영상'), /*#__PURE__*/React.createElement("dt", null, "소스"), /*#__PURE__*/React.createElement("dd", null, posterOn ? SRC.motion === 'elements' && SRC.elems ? '포스터 · 요소별 모션' : `포스터 · ${SRC.cuts.length + 1}챕터` : applied ? '배경 이미지 + 텍스트' : '디자인 템플릿'), /*#__PURE__*/React.createElement("dt", null, "BGM"), /*#__PURE__*/React.createElement("dd", null, st.desc.split(' · ').slice(-1)[0]), /*#__PURE__*/React.createElement("dt", null, "재생 방식"), /*#__PURE__*/React.createElement("dd", null, loopOn ? '반복 재생' : '1회 재생'), /*#__PURE__*/React.createElement("dt", null, "엔딩"), /*#__PURE__*/React.createElement("dd", null, endFade ? '페이드 아웃' : '마지막 화면 유지'), /*#__PURE__*/React.createElement("dt", null, "러닝타임"), /*#__PURE__*/React.createElement("dd", null, tl.dur.toFixed(1), "초")))), /*#__PURE__*/React.createElement("div", {
+  }, st.name), /*#__PURE__*/React.createElement("dt", null, "화면 비율"), /*#__PURE__*/React.createElement("dd", null, ratio === '169' ? '가로형 영상' : '세로형 영상'), /*#__PURE__*/React.createElement("dt", null, "소스"), /*#__PURE__*/React.createElement("dd", null, posterOn ? SRC.motion === 'elements' && SRC.elems ? '포스터 · 요소별 모션' : `포스터 · ${SRC.cuts.length + 1}챕터` : applied ? '배경 이미지 + 텍스트' : '디자인 템플릿'), /*#__PURE__*/React.createElement("dt", null, "BGM"), /*#__PURE__*/React.createElement("dd", {
+    title: music ? music.name : ''
+  }, music ? '내 음악 · ' + music.name.replace(/\.[^.]+$/, '').slice(0, 14) : st.desc.split(' · ').slice(-1)[0]), /*#__PURE__*/React.createElement("dt", null, "재생 방식"), /*#__PURE__*/React.createElement("dd", null, loopOn ? '반복 재생' : '1회 재생'), /*#__PURE__*/React.createElement("dt", null, "엔딩"), /*#__PURE__*/React.createElement("dd", null, endFade ? '페이드 아웃' : '마지막 화면 유지'), /*#__PURE__*/React.createElement("dt", null, "러닝타임"), /*#__PURE__*/React.createElement("dd", null, tl.dur.toFixed(1), "초")))), /*#__PURE__*/React.createElement("div", {
     className: "export"
   }, /*#__PURE__*/React.createElement("div", {
     className: "lab"
@@ -14796,7 +15265,7 @@ function App() {
     className: "rq"
   }, "초기화 하시겠습니까?"), /*#__PURE__*/React.createElement("div", {
     className: "rd"
-  }, tab === 'prompt' ? '숙련자용 탭의 입력 텍스트, 첨부 사진, 생성된 포스터와 영상이 모두 지워집니다. (API 키·모델 선택은 유지)' : '입문자용 탭의 부서명, 업로드한 이미지, 텍스트 초안, 디자인 샘플·아이콘이 처음 상태로 돌아갑니다.')), /*#__PURE__*/React.createElement("div", {
+  }, tab === 'prompt' ? '숙련자용 탭의 입력 텍스트, 첨부 사진, 생성된 포스터와 영상이 모두 지워집니다. (API 키·모델 선택은 유지) 넣은 내 음악도 해제됩니다.' : '입문자용 탭의 부서명, 업로드한 이미지, 텍스트 입력, 디자인 샘플·아이콘이 처음 상태로 돌아갑니다. 넣은 내 음악도 해제됩니다.')), /*#__PURE__*/React.createElement("div", {
     className: "mf"
   }, /*#__PURE__*/React.createElement("button", {
     className: "btn",
