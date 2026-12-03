@@ -1,4 +1,4 @@
-const {useState,useEffect,useRef,useMemo} = React;
+const {useState,useEffect,useRef,useMemo,useLayoutEffect} = React;
 const LOGO="data:image/png;base64,__LOGO__";
 const LOGO_W="data:image/png;base64,__LOGOW__";
 const LOGO_MARK="data:image/png;base64,__LOGOM__";
@@ -1300,15 +1300,25 @@ function TourIntro({onYes,onNo}){
   </div></div>);
 }
 function Tour({step,setStep,onClose,goTab,prepare}){
-  const [rect,setRect]=useState(null); const [vw,setVw]=useState([window.innerWidth,window.innerHeight]); const tipRef=useRef(null); const [tipH,setTipH]=useState(180);
+  const [rect,setRect]=useState(null); const [vw,setVw]=useState([window.innerWidth,window.innerHeight]); const tipRef=useRef(null); const [tipH,setTipH]=useState(180); const [ready,setReady]=useState(-1); const tipPos=useRef(null);
   const S=TOUR_STEPS[step], N=TOUR_STEPS.length, done=step>=N;
   const secSteps=S?TOUR_STEPS.filter(x=>x.sec===S.sec):[], secIdx=S?secSteps.indexOf(S)+1:0;
-  useEffect(()=>{ if(done){ setRect(null); return; } goTab(S.tab); if(S.demo) prepare(); let alive=true, scrolled=false;
+  useEffect(()=>{ if(done){ setRect(null); return; } goTab(S.tab); if(S.demo) prepare(); let alive=true;
+    /* 1) find the target  2) scroll it to the centre and WAIT until the scroll has settled (spotlight stays put meanwhile)
+       3) move spotlight + tip once to the final spot  4) keep tracking every frame for later layout changes */
     const find=()=>{ const els=[...document.querySelectorAll(S.sel)].filter(el=>el.offsetParent!==null); return els[0]||null; };
-    const tick=()=>{ if(!alive)return; const el=find(); if(el){ if(!scrolled){ scrolled=true; try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} } const r=el.getBoundingClientRect(); setRect(o=>(o&&Math.abs(o.x-r.x)<1&&Math.abs(o.y-r.y)<1&&Math.abs(o.w-r.width)<1&&Math.abs(o.h-r.height)<1)?o:{x:r.x,y:r.y,w:r.width,h:r.height}); } else setRect(null); setTimeout(tick,200); };
-    const t0=setTimeout(tick,60); return()=>{ alive=false; clearTimeout(t0); }; },[step]);
+    let raf=0, phase='find', still=0, last=null, t0=performance.now(), tS=0;
+    const same=(a,b)=>a&&b&&Math.abs(a.x-b.x)<.5&&Math.abs(a.y-b.y)<.5&&Math.abs(a.w-b.w)<.5&&Math.abs(a.h-b.h)<.5;
+    const tick=()=>{ if(!alive)return; const el=find(), now=performance.now();
+      if(!el){ if(phase!=='find'||now-t0>1500) setRect(null); phase='find'; }
+      else { const b=el.getBoundingClientRect(), r={x:b.x,y:b.y,w:b.width,h:b.height};
+        if(phase==='find'){ phase='scroll'; tS=now; still=0; last=r; try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} }
+        else if(phase==='scroll'){ still=same(r,last)?still+1:0; last=r; if((still>=6&&now-tS>120)||now-tS>1400){ phase='track'; setRect(r); setReady(step); } }
+        else setRect(o=>same(o,r)?o:r); }
+      raf=requestAnimationFrame(tick); };
+    raf=requestAnimationFrame(tick); return()=>{ alive=false; cancelAnimationFrame(raf); }; },[step]);
   useEffect(()=>{ const r=()=>setVw([window.innerWidth,window.innerHeight]); window.addEventListener('resize',r); return()=>window.removeEventListener('resize',r); },[]);
-  useEffect(()=>{ if(tipRef.current) setTipH(tipRef.current.offsetHeight); });
+  useLayoutEffect(()=>{ if(tipRef.current){ const h=tipRef.current.offsetHeight; if(Math.abs(h-tipH)>1) setTipH(h); } });
   useEffect(()=>{ const h=e=>{ if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); onClose(); } else if(e.key==='ArrowRight'||e.key==='Enter'){ e.stopPropagation(); e.preventDefault(); setStep(s=>s+1); } else if(e.key==='ArrowLeft'){ e.stopPropagation(); e.preventDefault(); setStep(s=>Math.max(0,s-1)); } else if(e.key===' '){ e.stopPropagation(); e.preventDefault(); } };
     window.addEventListener('keydown',h,true); return()=>window.removeEventListener('keydown',h,true); },[step]);
   const [W,H]=vw, pad=6, TW=330;
@@ -1318,6 +1328,8 @@ function Tour({step,setStep,onClose,goTab,prepare}){
     else if(R.x-g-TW>10){ tip={left:R.x-g-TW,top:Math.max(10,Math.min(H-tipH-10,R.y+R.h/2-tipH/2))}; arrow='r'; }
     else if(R.y+R.h+g+tipH<H-10){ tip={left:Math.max(10,Math.min(W-TW-10,R.x+R.w/2-TW/2)),top:R.y+R.h+g}; arrow='t'; }
     else { tip={left:Math.max(10,Math.min(W-TW-10,R.x+R.w/2-TW/2)),top:Math.max(10,R.y-g-tipH)}; arrow='b'; } }
+  // while the panel is still scrolling to the next target, keep the tip where it was (no half-way jumps)
+  if(ready!==step&&rect&&!done&&tipPos.current) { tip=tipPos.current.tip; arrow=tipPos.current.arrow; } else tipPos.current={tip,arrow};
   return(<div className="tour" onMouseDown={e=>e.stopPropagation()}>
     <div className="tour-block"/>
     {rect&&!done?<div className="tour-spot" style={{left:rect.x-pad,top:rect.y-pad,width:rect.w+2*pad,height:rect.h+2*pad}}/>:<div className="tour-dim"/>}
