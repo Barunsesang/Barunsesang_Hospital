@@ -857,8 +857,19 @@ function PromptPanel(p){
     <Group title="내용 입력" right={<span className="lnk" onClick={e=>{e.stopPropagation();setHelp(h=>!h);}}>작성 규칙 {help?'▴':'▾'}</span>}>
       {help&&<pre className="pthelp">{PT_HELP}</pre>}
       <textarea className="ptarea" value={text} onChange={e=>setText(e.target.value)} placeholder={'포스터에 들어갈 내용을 자유롭게 입력하세요.\n예) 12월 17일 오후 2시 별관 지하 1층에서 무릎 관절염 공개건강강좌를 엽니다…'} spellCheck={false}/>
-      <div className="ptex"><span>예시 불러오기</span>{PT_EX.map(x=><button key={x.k} className="btn" onClick={()=>{setText(x.text); setDesign(x.design);}}>{x.n}</button>)}</div>
+      <div className="ptex"><div className="ptex-h">📄 예시 불러오기 <small>눌러서 내용을 채워 보세요</small></div><div className="ptex-g">{PT_EX.map(x=><button key={x.k} className="btn" onClick={()=>{setText(x.text); setDesign(x.design);}}>{x.n}</button>)}</div></div>
     </Group>
+    <div className="ptactions">
+      {msg&&<div className={`ana ${msg.state}`}>{msg.text}</div>}
+      {result&&result.scale<.62&&<div className="ana warn">내용이 많아 글자가 작아졌습니다. 대기실 모니터에서 읽기 쉽도록 내용을 조금 줄이는 것을 권장합니다.</div>}
+      <button className="xbtn" onClick={onGenerate} disabled={busy||!text.trim()}><Svg d={IC.layers}/>{busy?'포스터 만드는 중…':result?'내용으로 다시 만들기':'포스터 + 영상 만들기'}</button>
+      <div className="ptrow">
+        <button className="btn" onClick={onRegen} disabled={!result||busy}>🔀 다른 디자인</button>
+        <span className="ptsz">{ratio==='169'?'가로형 · 1920×1080':'세로형 · 1080×1920'}</span>
+      </div>
+      <div className="ptrow" data-tour="save"><button className="btn" onClick={()=>onSave('169')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 가로형</button><button className="btn" onClick={()=>onSave('916')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 세로형</button></div>
+      <div className="capnote">포스터 크기는 위쪽 [가로형 / 세로형] 버튼을 따릅니다. 비율을 바꾸면 같은 내용으로 다시 배치됩니다.</div>
+    </div>
     <Group title="AI 엔진" right={engine==='claude'?'Claude AI':'기본 자동 디자인'}>
       <div className="seg"><button className={engine==='auto'?'on':''} onClick={()=>setEngine('auto')}>기본 자동 디자인</button><button className={engine==='claude'?'on':''} onClick={()=>setEngine('claude')}>Claude AI (API 키)</button></div>
       {engine==='claude'&&<div className="keybox">
@@ -895,17 +906,6 @@ function PromptPanel(p){
       <label className="f">QR 코드 <span className="dimx">(링크 · 설명)</span></label>
       <div className="ptwh2"><input type="text" value={spec.qr?spec.qr.url:''} onChange={e=>upd('qr',e.target.value?{url:e.target.value,label:spec.qr?spec.qr.label:'QR 바로가기'}:null)} placeholder="https://"/><input type="text" value={spec.qr?spec.qr.label:''} onChange={e=>upd('qr',spec.qr?{...spec.qr,label:e.target.value}:null)} placeholder="온라인 신청"/></div>
     </Group>}
-    <div className="ptactions">
-      {msg&&<div className={`ana ${msg.state}`}>{msg.text}</div>}
-      {result&&result.scale<.62&&<div className="ana warn">내용이 많아 글자가 작아졌습니다. 대기실 모니터에서 읽기 쉽도록 내용을 조금 줄이는 것을 권장합니다.</div>}
-      <button className="xbtn" onClick={onGenerate} disabled={busy||!text.trim()}><Svg d={IC.layers}/>{busy?'포스터 만드는 중…':result?'내용으로 다시 만들기':'포스터 + 영상 만들기'}</button>
-      <div className="ptrow">
-        <button className="btn" onClick={onRegen} disabled={!result||busy}>🔀 다른 디자인</button>
-        <span className="ptsz">{ratio==='169'?'가로형 · 1920×1080':'세로형 · 1080×1920'}</span>
-      </div>
-      <div className="ptrow" data-tour="save"><button className="btn" onClick={()=>onSave('169')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 가로형</button><button className="btn" onClick={()=>onSave('916')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 세로형</button></div>
-      <div className="capnote">포스터 크기는 위쪽 [가로형 / 세로형] 버튼을 따릅니다. 비율을 바꾸면 같은 내용으로 다시 배치됩니다.</div>
-    </div>
   </>);
 }
 
@@ -1191,8 +1191,8 @@ const tourMark=()=>{ try{ localStorage.setItem(TOUR_KEY,'1'); }catch(e){} };
 const TOUR_STEPS=[
   {tab:'template',sec:'입문자용',sel:'.mtabs .ptab:nth-child(1)',t:'영상 제작(입문자용)',b:'템플릿을 고르고 문구만 바꾸면 병원 브랜드 모션 영상이 바로 만들어지는 모드입니다. 처음이라면 여기서 시작하세요.'},
   {tab:'template',sec:'입문자용',sel:'[data-tour="원클릭 샘플"]',t:'원클릭 샘플',b:'누르면 문구·디자인·배경음악이 한 번에 채워집니다. 만들려는 영상과 비슷한 샘플을 고른 뒤 고치면 가장 빠릅니다.'},
-  {tab:'template',sec:'입문자용',sel:'[data-tour="텍스트 초안"]',t:'텍스트 초안',b:'제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'},
-  {tab:'template',sec:'입문자용',sel:'[data-tour="디자인 샘플"]',t:'디자인 샘플',b:'색상·모션·배경음악 분위기를 함께 바꿉니다. 여러 개 눌러 보면서 비교해 보세요.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="디자인 샘플"]',t:'디자인 샘플',b:'색상·모션·배경음악 분위기를 함께 바꿉니다. 맨 위 \'자동 추천\'을 누르면 입력한 문구에 맞는 디자인을 골라 줍니다. 디자인을 눌러도 재생되지 않으니, 재생 버튼으로 확인하세요.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="텍스트 입력"]',t:'텍스트 입력',b:'제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'},
   {tab:'template',sec:'입문자용',sel:'[data-tour="원하는 이미지로 영상 제작"]',t:'이미지로 영상 만들기',b:'이미 만든 포스터나 AI 이미지를 끌어다 놓으면, 그 이미지가 장면별로 움직이는 영상이 됩니다.'},
   {tab:'template',sec:'입문자용',sel:'[data-tour="ratio"]',t:'가로형 / 세로형',b:'대기실 모니터용은 가로형, 휴대폰·숏폼용은 세로형을 고르세요.'},
   {tab:'template',sec:'입문자용',sel:'.transport .tbtns',t:'미리 보기',b:'모션과 사운드를 함께 재생해 봅니다. 키보드 Space로 재생/일시정지할 수 있어요.'},
@@ -1200,9 +1200,9 @@ const TOUR_STEPS=[
   {tab:'prompt',sec:'숙련자용',sel:'.mtabs .ptab:nth-child(2)',t:'영상 제작(숙련자용)',b:'안내문 내용을 글로 쓰면 포스터를 자동으로 디자인하고, 요소가 하나씩 등장하는 영상까지 만들어 주는 모드입니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="내용 입력"]',t:'내용 입력',b:'\'제목:\', \'부제:\', \'[박스]\' 같은 규칙으로 쓰면 더 정확하게 배치돼요. 오른쪽 위 \'작성 규칙\'을 누르면 규칙과 예시가 나옵니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'.ptex',t:'예시 불러오기',b:'처음에는 예시를 불러와서 내용만 고쳐 쓰는 게 가장 쉽습니다.'},
-  {tab:'prompt',sec:'숙련자용',sel:'.ptactions .xbtn',t:'포스터 + 영상 만들기',b:'누르면 포스터와 영상이 만들어집니다. 내용을 고친 뒤에는 \'내용으로 다시 만들기\'를 누르세요.',demo:true},
-  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="포스터 디자인"]',t:'포스터 디자인',b:'30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'.ptactions .xbtn',t:'포스터 + 영상 만들기',b:'누르면 포스터와 영상이 만들어집니다. 내용이나 AI 엔진·사진을 바꾼 뒤에는 \'내용으로 다시 만들기\'를 누르세요. 바로 아래에서 다른 디자인 보기와 포스터 저장도 할 수 있어요.',demo:true},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="사진 (선택)"]',t:'사진 넣기',b:'강사·원장님 사진을 넣으면 포스터에 함께 배치됩니다. 배경이 투명한 PNG가 가장 깔끔해요.'},
+  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="포스터 디자인"]',t:'포스터 디자인',b:'30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'.pe-enter',t:'화면에서 직접 편집',b:'글자·도형·사진을 직접 옮기고 크기와 순서를 바꿀 수 있어요. 편집 중에는 \'? 단축키\' 버튼으로 자세한 사용법을 볼 수 있고, 가로형·세로형 편집은 따로 저장됩니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="save"]',t:'저장하기',b:'포스터는 PNG 이미지로, 영상은 오른쪽 아래 \'비디오 파일로 만들기\'로 저장합니다.'},
 ];
@@ -1255,13 +1255,25 @@ function Tour({step,setStep,onClose,goTab,prepare}){
     </div>
   </div>);
 }
+/* ---- design-sample auto recommendation (beginner mode) ---- */
+const REC_RULES=[
+  ['urg',/긴급|중요|주의|경고|경보|폐쇄|중단|점검|화재|대피|정전|감염|격리|빙판|낙상|미끄|금지|위험/g],
+  ['news',/속보|소식|뉴스|발표|선정|수상|개원|오픈|도입|인증|최초/g],
+  ['camp',/캠페인|이벤트|행사|축제|챌린지|걷기|운동|봉사|참여|모집|기부|헌혈|체험|함께/g],
+  ['editorial',/강좌|강의|세미나|교육|특강|컨퍼런스|학회|아카데미|토크/g],
+  ['pastel',/어린이|아이|가족|감사|축하|생일|어버이|명절|크리스마스|연말|새해|선물/g],
+  ['cinema',/기념|주년|영상제|역사|비전|선포/g],
+  ['medical',/진료|수술|치료|척추|관절|수족부|검사|재활|물리치료|외래|입원|비수술|센터/g],
+  ['trust',/안내|예약|접수|시간|변경|휴진|운영|이용|방법|위치|주차/g],
+];
+function recStyle(text){ const t=String(text||''); let best='trust', bs=0; REC_RULES.forEach(([k,re],i)=>{ const n=(t.match(re)||[]).length; const sc=n*10-i*.1; if(n&&sc>bs){ bs=sc; best=k; } }); return best; }
 
 function App(){
   const eng=useRef(null); if(!eng.current) eng.current=new SoundEngine();
   const P0=PRESETS[0];
   const [dept,setDept]=useState('');
   const [title,setTitle]=useState(P0.title),[sub1,setSub1]=useState(P0.sub1),[sub2,setSub2]=useState(P0.sub2),[when,setWhen]=useState(P0.when),[where,setWhere]=useState(P0.where);
-  const [style,setStyle]=useState(P0.style),[icon,setIcon]=useState(P0.icon);
+  const [style,setStyle]=useState(P0.style),[icon,setIcon]=useState(P0.icon),[styleAuto,setStyleAuto]=useState(false);
   const [pending,setPending]=useState(null);   // {img,url,name}
   const [applied,setApplied]=useState(null);   // {mode,cuts,caption,url,name,img}
   const [showApply,setShowApply]=useState(false);
@@ -1338,7 +1350,13 @@ function App(){
   const seek=s=>{if(statusRef.current==='rendering')return; tRef.current=Math.min(s,TLref.current.dur-.001); if(eng.current.fading&&statusRef.current==='playing')eng.current.restoreMaster(.3); if(statusRef.current==='idle')setStatus('paused');};
   const restartIfActive=()=>{const e=eng.current,s=statusRef.current; if(s==='idle')return false; tRef.current=0; loopIdx.current=0; if(s==='paused'){ if(e.playing)e.resume(); else e.start(); setStatus('playing'); setHasPlayed(true);} return true;};
   const changeStyle=k=>{setStyle(k); Sref.current.style=k; const e=eng.current; e.init(); e.setMusic(STYLES[k].music); if(!restartIfActive()) e.preview(STYLES[k].sfx);};
-  const applyPreset=p=>{setTitle(p.title);setSub1(p.sub1);setSub2(p.sub2);setWhen(p.when);setWhere(p.where);setIcon(p.icon);changeStyle(p.style);};
+  const showStill=()=>{ const T=TLref.current; const cs=(T.cues||[]).filter(c=>c.k!=='outro'&&!/아웃트로/.test(c.label||'')); const lc=cs.length?cs[cs.length-1].t:T.dur*.5; const t=Math.max(0,Math.min(T.dur-1.2,lc+1.2)); if(statusRef.current==='playing'){ eng.current.pause(); setStatus('paused'); } seek(t); };
+  const setStyleStill=k=>{ setStyle(k); Sref.current.style=k; const e=eng.current; e.init(); e.setMusic(STYLES[k].music); showStill(); };
+  const pickStyle=k=>{ setStyleAuto(false); setStyleStill(k); };
+  const recText=[title,sub1,sub2,when,where].join(' '), recKey=recStyle(recText);
+  const pickAuto=()=>{ setStyleAuto(true); setStyleStill(recKey); };
+  const applyPreset=p=>{setTitle(p.title);setSub1(p.sub1);setSub2(p.sub2);setWhen(p.when);setWhere(p.where);setIcon(p.icon);setStyleAuto(false);changeStyle(p.style);};
+  useEffect(()=>{ if(styleAuto&&recKey!==style) setStyleStill(recKey); },[recKey,styleAuto]);
   const toggleFs=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(monRef.current&&monRef.current.requestFullscreen)monRef.current.requestFullscreen();};
   useEffect(()=>{const f=()=>setIsFs(!!document.fullscreenElement);document.addEventListener('fullscreenchange',f);return()=>document.removeEventListener('fullscreenchange',f);},[]);
   const keyRef=useRef(); keyRef.current={togglePlay,toggleFs,toStart};
@@ -1394,7 +1412,7 @@ function App(){
   const fhd=ratio==='169'?19.2:10.8*1.85, px=v=>Math.round(v*fhd);
   const statusTxt={idle:'준비됨',playing:'재생 중',paused:'일시정지',rendering:'비디오 파일 생성 중'}[status];
   const presetList=presetsOpen?PRESETS:PRESETS.slice(0,VISIBLE_PRESETS);
-  const styleRow=k=>{const m=STYLES[k];return(<button key={k} className={`mood ${style===k?'on':''}`} onClick={()=>changeStyle(k)}><span className="thumb-sw" style={{background:`linear-gradient(135deg,${m.sw[0]},${m.sw[1]})`}}/><span><b>{m.name}</b><small>{m.desc}</small></span></button>);};
+  const styleRow=k=>{const m=STYLES[k];return(<button key={k} className={`mood ${style===k&&!styleAuto?'on':''} ${style===k&&styleAuto?'auto':''}`} onClick={()=>pickStyle(k)}><span className="thumb-sw" style={{background:`linear-gradient(135deg,${m.sw[0]},${m.sw[1]})`}}/><span><b>{m.name}</b><small>{m.desc}</small></span></button>);};
   const src=pending||applied;
   /* ---- prompt mode ---- */
   const ptEdits=ptEditsBy[ratio]||{};
@@ -1451,6 +1469,34 @@ function App(){
             <input type="text" className="dept-input" value={dept} onChange={e=>setDept(e.target.value)} placeholder="부서명을 직접 입력하세요" autoComplete="off" spellCheck={false}/>
           </Group>
 
+          <Group title="원클릭 샘플" right={`${PRESETS.length}종`}>
+            <div className="presets">{presetList.map((p,i)=>(
+              <button key={i} className="pbtn" onClick={()=>applyPreset(p)}>
+                <span className="pi" style={{background:`linear-gradient(135deg,${STYLES[p.style].sw[0]},${STYLES[p.style].sw[1]})`}}><Svg d={ICON[p.icon].d} style={{color:STYLES[p.style].light?STYLES[p.style].acc:'#fff'}}/></span>
+                <span>{p.name}<small>{STYLES[p.style].name}</small></span><span className="go">적용</span></button>))}</div>
+            <button className="morebtn" onClick={()=>setPresetsOpen(o=>!o)}>{presetsOpen?'접기 ▴':`더보기 ▾ (+${PRESETS.length-VISIBLE_PRESETS})`}</button>
+          </Group>
+
+          <Group title="디자인 샘플" right={`${STYLE_KEYS.length}종`}>
+            <button className={`ptauto ${styleAuto?'on':''}`} onClick={pickAuto}>✨ 자동 추천{styleAuto?<small> · {STYLES[style].name}</small>:<small> · 내용에 맞는 디자인을 골라 드립니다</small>}</button>
+            <div className="moods">{BASE_STYLES.map(styleRow)}</div>
+            {stylesOpen&&<><div className="moods">{MODERN_STYLES.map(styleRow)}</div></>}
+            <button className="morebtn" onClick={()=>setStylesOpen(o=>!o)}>{stylesOpen?'접기 ▴':`더보기 ▾ (+${MODERN_STYLES.length} 모던 스타일)`}</button>
+            {!stylesOpen&&!BASE_STYLES.includes(style)&&<div className="capnote">{styleAuto?'자동 추천':'현재 선택'}: <b style={{color:'var(--txt)'}}>{st.name}</b></div>}
+          </Group>
+
+          <Group title="텍스트 입력">
+            {posterOn&&<div className="capnote" style={{marginTop:0,marginBottom:6}}>포스터 모드에서는 메인 타이틀이 하단 자막으로 쓰입니다 (적용 창에서 자막 표시를 켠 경우).</div>}
+            <label className="f" style={{marginTop:0}}>메인 타이틀 (1줄)</label><input type="text" value={title} onChange={e=>setTitle(e.target.value)} maxLength={40}/>
+            <label className="f">서브 강조 문구 ①</label><input type="text" value={sub1} onChange={e=>setSub1(e.target.value)} maxLength={48}/>
+            <label className="f">서브 강조 문구 ②</label><input type="text" value={sub2} onChange={e=>setSub2(e.target.value)} maxLength={56}/>
+            <label className="f">하단 안내 — 일시</label><input type="text" value={when} onChange={e=>setWhen(e.target.value)}/>
+            <label className="f">하단 안내 — 위치</label><input type="text" value={where} onChange={e=>setWhere(e.target.value)}/>
+            <label className="f">벡터 아이콘 <span style={{color:'var(--dim)'}}>· {ICONS.length}종</span></label>
+            <div className="icons">{(iconsOpen?ICONS:ICONS.slice(0,VISIBLE_ICONS)).map(v=><button key={v.k} title={v.n} className={icon===v.k?'on':''} onClick={()=>setIcon(v.k)}><Svg d={v.d}/></button>)}<button className="more" onClick={()=>setIconsOpen(o=>!o)}>{iconsOpen?'접기':'더보기'}</button></div>
+            <div className="icon-name">선택됨: <b style={{color:'var(--txt)'}}>{ICON[icon].n}</b></div>
+          </Group>
+
           <Group title="원하는 이미지로 영상 제작" right="JPG · PNG">
             {src?<div className="thumb"><img src={src.url}/><span className="nm">{src.name}</span><button className="btn" style={{height:24,padding:'0 8px'}} title="이미지 제거" onClick={clearImage}><Svg d={IC.x}/></button></div>
               :<div className={`drop ${over?'over':''}`} onClick={()=>fileRef.current.click()} onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={()=>setOver(false)} onDrop={e=>{e.preventDefault();e.stopPropagation();setOver(false);loadFile(e.dataTransfer.files[0]);}}>
@@ -1464,33 +1510,6 @@ function App(){
               {src&&<button className="btn" onClick={()=>fileRef.current.click()}><Svg d={IC.upload}/>다른 이미지</button>}
               {applied&&<button className="btn" onClick={clearImage}>해제</button>}
             </div>
-          </Group>
-
-          <Group title="원클릭 샘플" right={`${PRESETS.length}종`}>
-            <div className="presets">{presetList.map((p,i)=>(
-              <button key={i} className="pbtn" onClick={()=>applyPreset(p)}>
-                <span className="pi" style={{background:`linear-gradient(135deg,${STYLES[p.style].sw[0]},${STYLES[p.style].sw[1]})`}}><Svg d={ICON[p.icon].d} style={{color:STYLES[p.style].light?STYLES[p.style].acc:'#fff'}}/></span>
-                <span>{p.name}<small>{STYLES[p.style].name}</small></span><span className="go">적용</span></button>))}</div>
-            <button className="morebtn" onClick={()=>setPresetsOpen(o=>!o)}>{presetsOpen?'접기 ▴':`더보기 ▾ (+${PRESETS.length-VISIBLE_PRESETS})`}</button>
-          </Group>
-
-          <Group title="텍스트 초안">
-            {posterOn&&<div className="capnote" style={{marginTop:0,marginBottom:6}}>포스터 모드에서는 메인 타이틀이 하단 자막으로 쓰입니다 (적용 창에서 자막 표시를 켠 경우).</div>}
-            <label className="f" style={{marginTop:0}}>메인 타이틀 (1줄)</label><input type="text" value={title} onChange={e=>setTitle(e.target.value)} maxLength={40}/>
-            <label className="f">서브 강조 문구 ①</label><input type="text" value={sub1} onChange={e=>setSub1(e.target.value)} maxLength={48}/>
-            <label className="f">서브 강조 문구 ②</label><input type="text" value={sub2} onChange={e=>setSub2(e.target.value)} maxLength={56}/>
-            <label className="f">하단 안내 — 일시</label><input type="text" value={when} onChange={e=>setWhen(e.target.value)}/>
-            <label className="f">하단 안내 — 위치</label><input type="text" value={where} onChange={e=>setWhere(e.target.value)}/>
-            <label className="f">벡터 아이콘 <span style={{color:'var(--dim)'}}>· {ICONS.length}종</span></label>
-            <div className="icons">{(iconsOpen?ICONS:ICONS.slice(0,VISIBLE_ICONS)).map(v=><button key={v.k} title={v.n} className={icon===v.k?'on':''} onClick={()=>setIcon(v.k)}><Svg d={v.d}/></button>)}<button className="more" onClick={()=>setIconsOpen(o=>!o)}>{iconsOpen?'접기':'더보기'}</button></div>
-            <div className="icon-name">선택됨: <b style={{color:'var(--txt)'}}>{ICON[icon].n}</b></div>
-          </Group>
-
-          <Group title="디자인 샘플" right={`${STYLE_KEYS.length}종`}>
-            <div className="moods">{BASE_STYLES.map(styleRow)}</div>
-            {stylesOpen&&<><div className="moods">{MODERN_STYLES.map(styleRow)}</div></>}
-            <button className="morebtn" onClick={()=>setStylesOpen(o=>!o)}>{stylesOpen?'접기 ▴':`더보기 ▾ (+${MODERN_STYLES.length} 모던 스타일)`}</button>
-            {!stylesOpen&&!BASE_STYLES.includes(style)&&<div className="capnote">현재 선택: <b style={{color:'var(--txt)'}}>{st.name}</b></div>}
           </Group>
 
           <Group title="소리 조절">

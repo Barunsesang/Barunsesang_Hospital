@@ -249,3 +249,12 @@
 .tcard .mf .btn{min-width:110px;padding:0 18px}
 .tcard .mf .btn:focus,.tour-nav .btn:focus{outline:none}
 .tcard .mf .btn.cta:focus-visible,.tour-nav .btn.cta:focus-visible{box-shadow:0 0 0 3px rgba(45,127,249,.35)}
+/* prompt panel: actions now inline under examples */
+.ptactions{position:static;background:none;padding:12px 14px 14px;border-bottom:1px solid var(--bd)}
+.ptex{display:block;margin-top:10px;padding:9px 10px 10px;border:1px solid rgba(45,127,249,.35);border-radius:7px;background:rgba(45,127,249,.07)}
+.ptex-h{font-size:12px;font-weight:800;color:#dbe7ff;margin-bottom:7px}
+.ptex-h small{font-weight:500;color:var(--mut);font-size:11px;margin-left:4px}
+.ptex-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ptex .btn{height:30px;padding:0 8px;font-size:12px;font-weight:700;justify-content:center;color:#eaf1ff;background:rgba(45,127,249,.16);border:1px solid rgba(45,127,249,.55)}
+.ptex .btn:hover{background:#2D7FF9;border-color:#2D7FF9;color:#fff}
+.mood.auto{border-color:var(--acc);border-style:dashed}

@@ -466,6 +466,15 @@ li.on .ck svg{stroke-dashoffset:0}
 .tcard .mf .btn{min-width:110px;padding:0 18px}
 .tcard .mf .btn:focus,.tour-nav .btn:focus{outline:none}
 .tcard .mf .btn.cta:focus-visible,.tour-nav .btn.cta:focus-visible{box-shadow:0 0 0 3px rgba(45,127,249,.35)}
+/* prompt panel: actions now inline under examples */
+.ptactions{position:static;background:none;padding:12px 14px 14px;border-bottom:1px solid var(--bd)}
+.ptex{display:block;margin-top:10px;padding:9px 10px 10px;border:1px solid rgba(45,127,249,.35);border-radius:7px;background:rgba(45,127,249,.07)}
+.ptex-h{font-size:12px;font-weight:800;color:#dbe7ff;margin-bottom:7px}
+.ptex-h small{font-weight:500;color:var(--mut);font-size:11px;margin-left:4px}
+.ptex-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ptex .btn{height:30px;padding:0 8px;font-size:12px;font-weight:700;justify-content:center;color:#eaf1ff;background:rgba(45,127,249,.16);border:1px solid rgba(45,127,249,.55)}
+.ptex .btn:hover{background:#2D7FF9;border-color:#2D7FF9;color:#fff}
+.mood.auto{border-color:var(--acc);border-style:dashed}
 </style></head><body><div id="root"></div>
 <script>//---------------------------------------------------------------------
 //
@@ -10903,14 +10912,55 @@ function PromptPanel(p) {
     spellCheck: false
   }), /*#__PURE__*/React.createElement("div", {
     className: "ptex"
-  }, /*#__PURE__*/React.createElement("span", null, "예시 불러오기"), PT_EX.map(x => /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ptex-h"
+  }, "📄 예시 불러오기 ", /*#__PURE__*/React.createElement("small", null, "눌러서 내용을 채워 보세요")), /*#__PURE__*/React.createElement("div", {
+    className: "ptex-g"
+  }, PT_EX.map(x => /*#__PURE__*/React.createElement("button", {
     key: x.k,
     className: "btn",
     onClick: () => {
       setText(x.text);
       setDesign(x.design);
     }
-  }, x.n)))), /*#__PURE__*/React.createElement(Group, {
+  }, x.n))))), /*#__PURE__*/React.createElement("div", {
+    className: "ptactions"
+  }, msg && /*#__PURE__*/React.createElement("div", {
+    className: `ana ${msg.state}`
+  }, msg.text), result && result.scale < .62 && /*#__PURE__*/React.createElement("div", {
+    className: "ana warn"
+  }, "내용이 많아 글자가 작아졌습니다. 대기실 모니터에서 읽기 쉽도록 내용을 조금 줄이는 것을 권장합니다."), /*#__PURE__*/React.createElement("button", {
+    className: "xbtn",
+    onClick: onGenerate,
+    disabled: busy || !text.trim()
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: IC.layers
+  }), busy ? '포스터 만드는 중…' : result ? '내용으로 다시 만들기' : '포스터 + 영상 만들기'), /*#__PURE__*/React.createElement("div", {
+    className: "ptrow"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onRegen,
+    disabled: !result || busy
+  }, "🔀 다른 디자인"), /*#__PURE__*/React.createElement("span", {
+    className: "ptsz"
+  }, ratio === '169' ? '가로형 · 1920×1080' : '세로형 · 1080×1920')), /*#__PURE__*/React.createElement("div", {
+    className: "ptrow",
+    "data-tour": "save"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onSave('169'),
+    disabled: !result
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: IC.dl
+  }), "포스터 저장 가로형"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onSave('916'),
+    disabled: !result
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: IC.dl
+  }), "포스터 저장 세로형")), /*#__PURE__*/React.createElement("div", {
+    className: "capnote"
+  }, "포스터 크기는 위쪽 [가로형 / 세로형] 버튼을 따릅니다. 비율을 바꾸면 같은 내용으로 다시 배치됩니다.")), /*#__PURE__*/React.createElement(Group, {
     title: "AI 엔진",
     right: engine === 'claude' ? 'Claude AI' : '기본 자동 디자인'
   }, /*#__PURE__*/React.createElement("div", {
@@ -11124,44 +11174,7 @@ function PromptPanel(p) {
       label: e.target.value
     } : null),
     placeholder: "온라인 신청"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "ptactions"
-  }, msg && /*#__PURE__*/React.createElement("div", {
-    className: `ana ${msg.state}`
-  }, msg.text), result && result.scale < .62 && /*#__PURE__*/React.createElement("div", {
-    className: "ana warn"
-  }, "내용이 많아 글자가 작아졌습니다. 대기실 모니터에서 읽기 쉽도록 내용을 조금 줄이는 것을 권장합니다."), /*#__PURE__*/React.createElement("button", {
-    className: "xbtn",
-    onClick: onGenerate,
-    disabled: busy || !text.trim()
-  }, /*#__PURE__*/React.createElement(Svg, {
-    d: IC.layers
-  }), busy ? '포스터 만드는 중…' : result ? '내용으로 다시 만들기' : '포스터 + 영상 만들기'), /*#__PURE__*/React.createElement("div", {
-    className: "ptrow"
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "btn",
-    onClick: onRegen,
-    disabled: !result || busy
-  }, "🔀 다른 디자인"), /*#__PURE__*/React.createElement("span", {
-    className: "ptsz"
-  }, ratio === '169' ? '가로형 · 1920×1080' : '세로형 · 1080×1920')), /*#__PURE__*/React.createElement("div", {
-    className: "ptrow",
-    "data-tour": "save"
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "btn",
-    onClick: () => onSave('169'),
-    disabled: !result
-  }, /*#__PURE__*/React.createElement(Svg, {
-    d: IC.dl
-  }), "포스터 저장 가로형"), /*#__PURE__*/React.createElement("button", {
-    className: "btn",
-    onClick: () => onSave('916'),
-    disabled: !result
-  }, /*#__PURE__*/React.createElement(Svg, {
-    d: IC.dl
-  }), "포스터 저장 세로형")), /*#__PURE__*/React.createElement("div", {
-    className: "capnote"
-  }, "포스터 크기는 위쪽 [가로형 / 세로형] 버튼을 따릅니다. 비율을 바꾸면 같은 내용으로 다시 배치됩니다.")));
+  }))));
 }
 
 /* ================================================================ POSTER DIRECT EDITOR (expert mode) */
@@ -12966,15 +12979,15 @@ const TOUR_STEPS = [{
 }, {
   tab: 'template',
   sec: '입문자용',
-  sel: '[data-tour="텍스트 초안"]',
-  t: '텍스트 초안',
-  b: '제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'
+  sel: '[data-tour="디자인 샘플"]',
+  t: '디자인 샘플',
+  b: '색상·모션·배경음악 분위기를 함께 바꿉니다. 맨 위 \'자동 추천\'을 누르면 입력한 문구에 맞는 디자인을 골라 줍니다. 디자인을 눌러도 재생되지 않으니, 재생 버튼으로 확인하세요.'
 }, {
   tab: 'template',
   sec: '입문자용',
-  sel: '[data-tour="디자인 샘플"]',
-  t: '디자인 샘플',
-  b: '색상·모션·배경음악 분위기를 함께 바꿉니다. 여러 개 눌러 보면서 비교해 보세요.'
+  sel: '[data-tour="텍스트 입력"]',
+  t: '텍스트 입력',
+  b: '제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'
 }, {
   tab: 'template',
   sec: '입문자용',
@@ -13022,20 +13035,20 @@ const TOUR_STEPS = [{
   sec: '숙련자용',
   sel: '.ptactions .xbtn',
   t: '포스터 + 영상 만들기',
-  b: '누르면 포스터와 영상이 만들어집니다. 내용을 고친 뒤에는 \'내용으로 다시 만들기\'를 누르세요.',
+  b: '누르면 포스터와 영상이 만들어집니다. 내용이나 AI 엔진·사진을 바꾼 뒤에는 \'내용으로 다시 만들기\'를 누르세요. 바로 아래에서 다른 디자인 보기와 포스터 저장도 할 수 있어요.',
   demo: true
-}, {
-  tab: 'prompt',
-  sec: '숙련자용',
-  sel: '[data-tour="포스터 디자인"]',
-  t: '포스터 디자인',
-  b: '30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'
 }, {
   tab: 'prompt',
   sec: '숙련자용',
   sel: '[data-tour="사진 (선택)"]',
   t: '사진 넣기',
   b: '강사·원장님 사진을 넣으면 포스터에 함께 배치됩니다. 배경이 투명한 PNG가 가장 깔끔해요.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '[data-tour="포스터 디자인"]',
+  t: '포스터 디자인',
+  b: '30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'
 }, {
   tab: 'prompt',
   sec: '숙련자용',
@@ -13285,6 +13298,22 @@ function Tour({
     onClick: () => setStep(s => s + 1)
   }, step === N - 1 ? '마치기' : TOUR_STEPS[step + 1] && TOUR_STEPS[step + 1].sec !== S.sec ? '숙련자용으로 →' : '다음 →')))));
 }
+/* ---- design-sample auto recommendation (beginner mode) ---- */
+const REC_RULES = [['urg', /긴급|중요|주의|경고|경보|폐쇄|중단|점검|화재|대피|정전|감염|격리|빙판|낙상|미끄|금지|위험/g], ['news', /속보|소식|뉴스|발표|선정|수상|개원|오픈|도입|인증|최초/g], ['camp', /캠페인|이벤트|행사|축제|챌린지|걷기|운동|봉사|참여|모집|기부|헌혈|체험|함께/g], ['editorial', /강좌|강의|세미나|교육|특강|컨퍼런스|학회|아카데미|토크/g], ['pastel', /어린이|아이|가족|감사|축하|생일|어버이|명절|크리스마스|연말|새해|선물/g], ['cinema', /기념|주년|영상제|역사|비전|선포/g], ['medical', /진료|수술|치료|척추|관절|수족부|검사|재활|물리치료|외래|입원|비수술|센터/g], ['trust', /안내|예약|접수|시간|변경|휴진|운영|이용|방법|위치|주차/g]];
+function recStyle(text) {
+  const t = String(text || '');
+  let best = 'trust',
+    bs = 0;
+  REC_RULES.forEach(([k, re], i) => {
+    const n = (t.match(re) || []).length;
+    const sc = n * 10 - i * .1;
+    if (n && sc > bs) {
+      bs = sc;
+      best = k;
+    }
+  });
+  return best;
+}
 function App() {
   const eng = useRef(null);
   if (!eng.current) eng.current = new SoundEngine();
@@ -13296,7 +13325,8 @@ function App() {
     [when, setWhen] = useState(P0.when),
     [where, setWhere] = useState(P0.where);
   const [style, setStyle] = useState(P0.style),
-    [icon, setIcon] = useState(P0.icon);
+    [icon, setIcon] = useState(P0.icon),
+    [styleAuto, setStyleAuto] = useState(false);
   const [pending, setPending] = useState(null); // {img,url,name}
   const [applied, setApplied] = useState(null); // {mode,cuts,caption,url,name,img}
   const [showApply, setShowApply] = useState(false);
@@ -13613,6 +13643,35 @@ function App() {
     e.setMusic(STYLES[k].music);
     if (!restartIfActive()) e.preview(STYLES[k].sfx);
   };
+  const showStill = () => {
+    const T = TLref.current;
+    const cs = (T.cues || []).filter(c => c.k !== 'outro' && !/아웃트로/.test(c.label || ''));
+    const lc = cs.length ? cs[cs.length - 1].t : T.dur * .5;
+    const t = Math.max(0, Math.min(T.dur - 1.2, lc + 1.2));
+    if (statusRef.current === 'playing') {
+      eng.current.pause();
+      setStatus('paused');
+    }
+    seek(t);
+  };
+  const setStyleStill = k => {
+    setStyle(k);
+    Sref.current.style = k;
+    const e = eng.current;
+    e.init();
+    e.setMusic(STYLES[k].music);
+    showStill();
+  };
+  const pickStyle = k => {
+    setStyleAuto(false);
+    setStyleStill(k);
+  };
+  const recText = [title, sub1, sub2, when, where].join(' '),
+    recKey = recStyle(recText);
+  const pickAuto = () => {
+    setStyleAuto(true);
+    setStyleStill(recKey);
+  };
   const applyPreset = p => {
     setTitle(p.title);
     setSub1(p.sub1);
@@ -13620,8 +13679,12 @@ function App() {
     setWhen(p.when);
     setWhere(p.where);
     setIcon(p.icon);
+    setStyleAuto(false);
     changeStyle(p.style);
   };
+  useEffect(() => {
+    if (styleAuto && recKey !== style) setStyleStill(recKey);
+  }, [recKey, styleAuto]);
   const toggleFs = () => {
     if (document.fullscreenElement) document.exitFullscreen();else if (monRef.current && monRef.current.requestFullscreen) monRef.current.requestFullscreen();
   };
@@ -13925,8 +13988,8 @@ function App() {
     const m = STYLES[k];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
-      className: `mood ${style === k ? 'on' : ''}`,
-      onClick: () => changeStyle(k)
+      className: `mood ${style === k && !styleAuto ? 'on' : ''} ${style === k && styleAuto ? 'auto' : ''}`,
+      onClick: () => pickStyle(k)
     }, /*#__PURE__*/React.createElement("span", {
       className: "thumb-sw",
       style: {
@@ -14243,6 +14306,117 @@ function App() {
     autoComplete: "off",
     spellCheck: false
   })), /*#__PURE__*/React.createElement(Group, {
+    title: "원클릭 샘플",
+    right: `${PRESETS.length}종`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "presets"
+  }, presetList.map((p, i) => /*#__PURE__*/React.createElement("button", {
+    key: i,
+    className: "pbtn",
+    onClick: () => applyPreset(p)
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "pi",
+    style: {
+      background: `linear-gradient(135deg,${STYLES[p.style].sw[0]},${STYLES[p.style].sw[1]})`
+    }
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: ICON[p.icon].d,
+    style: {
+      color: STYLES[p.style].light ? STYLES[p.style].acc : '#fff'
+    }
+  })), /*#__PURE__*/React.createElement("span", null, p.name, /*#__PURE__*/React.createElement("small", null, STYLES[p.style].name)), /*#__PURE__*/React.createElement("span", {
+    className: "go"
+  }, "적용")))), /*#__PURE__*/React.createElement("button", {
+    className: "morebtn",
+    onClick: () => setPresetsOpen(o => !o)
+  }, presetsOpen ? '접기 ▴' : `더보기 ▾ (+${PRESETS.length - VISIBLE_PRESETS})`)), /*#__PURE__*/React.createElement(Group, {
+    title: "디자인 샘플",
+    right: `${STYLE_KEYS.length}종`
+  }, /*#__PURE__*/React.createElement("button", {
+    className: `ptauto ${styleAuto ? 'on' : ''}`,
+    onClick: pickAuto
+  }, "✨ 자동 추천", styleAuto ? /*#__PURE__*/React.createElement("small", null, " · ", STYLES[style].name) : /*#__PURE__*/React.createElement("small", null, " · 내용에 맞는 디자인을 골라 드립니다")), /*#__PURE__*/React.createElement("div", {
+    className: "moods"
+  }, BASE_STYLES.map(styleRow)), stylesOpen && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "moods"
+  }, MODERN_STYLES.map(styleRow))), /*#__PURE__*/React.createElement("button", {
+    className: "morebtn",
+    onClick: () => setStylesOpen(o => !o)
+  }, stylesOpen ? '접기 ▴' : `더보기 ▾ (+${MODERN_STYLES.length} 모던 스타일)`), !stylesOpen && !BASE_STYLES.includes(style) && /*#__PURE__*/React.createElement("div", {
+    className: "capnote"
+  }, styleAuto ? '자동 추천' : '현재 선택', ": ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: 'var(--txt)'
+    }
+  }, st.name))), /*#__PURE__*/React.createElement(Group, {
+    title: "텍스트 입력"
+  }, posterOn && /*#__PURE__*/React.createElement("div", {
+    className: "capnote",
+    style: {
+      marginTop: 0,
+      marginBottom: 6
+    }
+  }, "포스터 모드에서는 메인 타이틀이 하단 자막으로 쓰입니다 (적용 창에서 자막 표시를 켠 경우)."), /*#__PURE__*/React.createElement("label", {
+    className: "f",
+    style: {
+      marginTop: 0
+    }
+  }, "메인 타이틀 (1줄)"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: title,
+    onChange: e => setTitle(e.target.value),
+    maxLength: 40
+  }), /*#__PURE__*/React.createElement("label", {
+    className: "f"
+  }, "서브 강조 문구 ①"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: sub1,
+    onChange: e => setSub1(e.target.value),
+    maxLength: 48
+  }), /*#__PURE__*/React.createElement("label", {
+    className: "f"
+  }, "서브 강조 문구 ②"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: sub2,
+    onChange: e => setSub2(e.target.value),
+    maxLength: 56
+  }), /*#__PURE__*/React.createElement("label", {
+    className: "f"
+  }, "하단 안내 — 일시"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: when,
+    onChange: e => setWhen(e.target.value)
+  }), /*#__PURE__*/React.createElement("label", {
+    className: "f"
+  }, "하단 안내 — 위치"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: where,
+    onChange: e => setWhere(e.target.value)
+  }), /*#__PURE__*/React.createElement("label", {
+    className: "f"
+  }, "벡터 아이콘 ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: 'var(--dim)'
+    }
+  }, "· ", ICONS.length, "종")), /*#__PURE__*/React.createElement("div", {
+    className: "icons"
+  }, (iconsOpen ? ICONS : ICONS.slice(0, VISIBLE_ICONS)).map(v => /*#__PURE__*/React.createElement("button", {
+    key: v.k,
+    title: v.n,
+    className: icon === v.k ? 'on' : '',
+    onClick: () => setIcon(v.k)
+  }, /*#__PURE__*/React.createElement(Svg, {
+    d: v.d
+  }))), /*#__PURE__*/React.createElement("button", {
+    className: "more",
+    onClick: () => setIconsOpen(o => !o)
+  }, iconsOpen ? '접기' : '더보기')), /*#__PURE__*/React.createElement("div", {
+    className: "icon-name"
+  }, "선택됨: ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: 'var(--txt)'
+    }
+  }, ICON[icon].n))), /*#__PURE__*/React.createElement(Group, {
     title: "원하는 이미지로 영상 제작",
     right: "JPG · PNG"
   }, src ? /*#__PURE__*/React.createElement("div", {
@@ -14319,114 +14493,6 @@ function App() {
     className: "btn",
     onClick: clearImage
   }, "해제"))), /*#__PURE__*/React.createElement(Group, {
-    title: "원클릭 샘플",
-    right: `${PRESETS.length}종`
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "presets"
-  }, presetList.map((p, i) => /*#__PURE__*/React.createElement("button", {
-    key: i,
-    className: "pbtn",
-    onClick: () => applyPreset(p)
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "pi",
-    style: {
-      background: `linear-gradient(135deg,${STYLES[p.style].sw[0]},${STYLES[p.style].sw[1]})`
-    }
-  }, /*#__PURE__*/React.createElement(Svg, {
-    d: ICON[p.icon].d,
-    style: {
-      color: STYLES[p.style].light ? STYLES[p.style].acc : '#fff'
-    }
-  })), /*#__PURE__*/React.createElement("span", null, p.name, /*#__PURE__*/React.createElement("small", null, STYLES[p.style].name)), /*#__PURE__*/React.createElement("span", {
-    className: "go"
-  }, "적용")))), /*#__PURE__*/React.createElement("button", {
-    className: "morebtn",
-    onClick: () => setPresetsOpen(o => !o)
-  }, presetsOpen ? '접기 ▴' : `더보기 ▾ (+${PRESETS.length - VISIBLE_PRESETS})`)), /*#__PURE__*/React.createElement(Group, {
-    title: "텍스트 초안"
-  }, posterOn && /*#__PURE__*/React.createElement("div", {
-    className: "capnote",
-    style: {
-      marginTop: 0,
-      marginBottom: 6
-    }
-  }, "포스터 모드에서는 메인 타이틀이 하단 자막으로 쓰입니다 (적용 창에서 자막 표시를 켠 경우)."), /*#__PURE__*/React.createElement("label", {
-    className: "f",
-    style: {
-      marginTop: 0
-    }
-  }, "메인 타이틀 (1줄)"), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    value: title,
-    onChange: e => setTitle(e.target.value),
-    maxLength: 40
-  }), /*#__PURE__*/React.createElement("label", {
-    className: "f"
-  }, "서브 강조 문구 ①"), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    value: sub1,
-    onChange: e => setSub1(e.target.value),
-    maxLength: 48
-  }), /*#__PURE__*/React.createElement("label", {
-    className: "f"
-  }, "서브 강조 문구 ②"), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    value: sub2,
-    onChange: e => setSub2(e.target.value),
-    maxLength: 56
-  }), /*#__PURE__*/React.createElement("label", {
-    className: "f"
-  }, "하단 안내 — 일시"), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    value: when,
-    onChange: e => setWhen(e.target.value)
-  }), /*#__PURE__*/React.createElement("label", {
-    className: "f"
-  }, "하단 안내 — 위치"), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    value: where,
-    onChange: e => setWhere(e.target.value)
-  }), /*#__PURE__*/React.createElement("label", {
-    className: "f"
-  }, "벡터 아이콘 ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: 'var(--dim)'
-    }
-  }, "· ", ICONS.length, "종")), /*#__PURE__*/React.createElement("div", {
-    className: "icons"
-  }, (iconsOpen ? ICONS : ICONS.slice(0, VISIBLE_ICONS)).map(v => /*#__PURE__*/React.createElement("button", {
-    key: v.k,
-    title: v.n,
-    className: icon === v.k ? 'on' : '',
-    onClick: () => setIcon(v.k)
-  }, /*#__PURE__*/React.createElement(Svg, {
-    d: v.d
-  }))), /*#__PURE__*/React.createElement("button", {
-    className: "more",
-    onClick: () => setIconsOpen(o => !o)
-  }, iconsOpen ? '접기' : '더보기')), /*#__PURE__*/React.createElement("div", {
-    className: "icon-name"
-  }, "선택됨: ", /*#__PURE__*/React.createElement("b", {
-    style: {
-      color: 'var(--txt)'
-    }
-  }, ICON[icon].n))), /*#__PURE__*/React.createElement(Group, {
-    title: "디자인 샘플",
-    right: `${STYLE_KEYS.length}종`
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "moods"
-  }, BASE_STYLES.map(styleRow)), stylesOpen && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "moods"
-  }, MODERN_STYLES.map(styleRow))), /*#__PURE__*/React.createElement("button", {
-    className: "morebtn",
-    onClick: () => setStylesOpen(o => !o)
-  }, stylesOpen ? '접기 ▴' : `더보기 ▾ (+${MODERN_STYLES.length} 모던 스타일)`), !stylesOpen && !BASE_STYLES.includes(style) && /*#__PURE__*/React.createElement("div", {
-    className: "capnote"
-  }, "현재 선택: ", /*#__PURE__*/React.createElement("b", {
-    style: {
-      color: 'var(--txt)'
-    }
-  }, st.name))), /*#__PURE__*/React.createElement(Group, {
     title: "소리 조절"
   }, /*#__PURE__*/React.createElement("div", {
     className: "mix"
