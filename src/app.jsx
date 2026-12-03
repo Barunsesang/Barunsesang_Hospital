@@ -749,7 +749,7 @@ const cutsToChapters=cuts=>{const b=[0,...cuts,1];return b.slice(0,-1).map((v,i)
 /* ================================================================ UI */
 const Svg=({d,sw=2,...p})=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" {...p}><path d={d}/></svg>;
 const IC={loop:'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',once:'M5 12h11M12 7l5 5-5 5M20 5v14',play:'M7 4.5v15l12-7.5z',pause:'M8 5v14M16 5v14',start:'M6 5v14M19 5L9 12l10 7z',fs:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',fsx:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',film:'M4 4h16v16H4zM4 9h16M4 15h16M9 4v5M15 4v5M9 15v5M15 15v5',upload:'M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',dl:'M12 4v12M7 11l5 5 5-5M4 20h16',x:'M6 6l12 12M18 6L6 18',check:'M5 12.5l4.5 4.5L19 7.5',edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'};
-function Group({title,right,children,open:o0=true}){const [o,setO]=useState(o0);return(<div className="grp"><div className="grp-h" onClick={()=>setO(!o)}><svg className={`chev ${o?'o':''}`} viewBox="0 0 10 10"><path d="M3 1.5L7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>{title}{right&&<span className="grp-r">{right}</span>}</div>{o&&<div className="grp-b">{children}</div>}</div>);}
+function Group({title,right,children,open:o0=true}){const [o,setO]=useState(o0);return(<div className="grp" data-tour={title}><div className="grp-h" onClick={()=>setO(!o)}><svg className={`chev ${o?'o':''}`} viewBox="0 0 10 10"><path d="M3 1.5L7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>{title}{right&&<span className="grp-r">{right}</span>}</div>{o&&<div className="grp-b">{children}</div>}</div>);}
 
 function Timeline({tl,onSeek,phRef,fillRef}){
   const ref=useRef(null); const pos=e=>{const r=ref.current.getBoundingClientRect();return cl((e.clientX-r.left)/r.width)*tl.dur;};
@@ -903,7 +903,7 @@ function PromptPanel(p){
         <button className="btn" onClick={onRegen} disabled={!result||busy}>🔀 다른 디자인</button>
         <span className="ptsz">{ratio==='169'?'가로형 · 1920×1080':'세로형 · 1080×1920'}</span>
       </div>
-      <div className="ptrow"><button className="btn" onClick={()=>onSave('169')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 가로형</button><button className="btn" onClick={()=>onSave('916')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 세로형</button></div>
+      <div className="ptrow" data-tour="save"><button className="btn" onClick={()=>onSave('169')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 가로형</button><button className="btn" onClick={()=>onSave('916')} disabled={!result}><Svg d={IC.dl}/>포스터 저장 세로형</button></div>
       <div className="capnote">포스터 크기는 위쪽 [가로형 / 세로형] 버튼을 따릅니다. 비율을 바꾸면 같은 내용으로 다시 배치됩니다.</div>
     </div>
   </>);
@@ -1184,6 +1184,77 @@ function PosterEditor({result,spec,edits,setEdits,applyText,pushHist,undo,resetL
     </div>
   </div>);
 }
+/* ================================================================ TUTORIAL (first-run tour) */
+const TOUR_KEY='barunAxTourSeen_v1';
+const tourSeen=()=>{ try{ return !!localStorage.getItem(TOUR_KEY); }catch(e){ return false; } };
+const tourMark=()=>{ try{ localStorage.setItem(TOUR_KEY,'1'); }catch(e){} };
+const TOUR_STEPS=[
+  {tab:'template',sec:'입문자용',sel:'.mtabs .ptab:nth-child(1)',t:'영상 제작(입문자용)',b:'템플릿을 고르고 문구만 바꾸면 병원 브랜드 모션 영상이 바로 만들어지는 모드입니다. 처음이라면 여기서 시작하세요.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="원클릭 샘플"]',t:'원클릭 샘플',b:'누르면 문구·디자인·배경음악이 한 번에 채워집니다. 만들려는 영상과 비슷한 샘플을 고른 뒤 고치면 가장 빠릅니다.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="텍스트 초안"]',t:'텍스트 초안',b:'제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="디자인 샘플"]',t:'디자인 샘플',b:'색상·모션·배경음악 분위기를 함께 바꿉니다. 여러 개 눌러 보면서 비교해 보세요.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="원하는 이미지로 영상 제작"]',t:'이미지로 영상 만들기',b:'이미 만든 포스터나 AI 이미지를 끌어다 놓으면, 그 이미지가 장면별로 움직이는 영상이 됩니다.'},
+  {tab:'template',sec:'입문자용',sel:'[data-tour="ratio"]',t:'가로형 / 세로형',b:'대기실 모니터용은 가로형, 휴대폰·숏폼용은 세로형을 고르세요.'},
+  {tab:'template',sec:'입문자용',sel:'.transport .tbtns',t:'미리 보기',b:'모션과 사운드를 함께 재생해 봅니다. 키보드 Space로 재생/일시정지할 수 있어요.'},
+  {tab:'template',sec:'입문자용',sel:'.export .xbtn, .railbtn.cta',t:'비디오 파일로 만들기',b:'MP4 영상 파일로 저장합니다. 효과음과 배경음악까지 함께 담겨요.'},
+  {tab:'prompt',sec:'숙련자용',sel:'.mtabs .ptab:nth-child(2)',t:'영상 제작(숙련자용)',b:'안내문 내용을 글로 쓰면 포스터를 자동으로 디자인하고, 요소가 하나씩 등장하는 영상까지 만들어 주는 모드입니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="내용 입력"]',t:'내용 입력',b:'\'제목:\', \'부제:\', \'[박스]\' 같은 규칙으로 쓰면 더 정확하게 배치돼요. 오른쪽 위 \'작성 규칙\'을 누르면 규칙과 예시가 나옵니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'.ptex',t:'예시 불러오기',b:'처음에는 예시를 불러와서 내용만 고쳐 쓰는 게 가장 쉽습니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'.ptactions .xbtn',t:'포스터 + 영상 만들기',b:'누르면 포스터와 영상이 만들어집니다. 내용을 고친 뒤에는 \'내용으로 다시 만들기\'를 누르세요.',demo:true},
+  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="포스터 디자인"]',t:'포스터 디자인',b:'30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="사진 (선택)"]',t:'사진 넣기',b:'강사·원장님 사진을 넣으면 포스터에 함께 배치됩니다. 배경이 투명한 PNG가 가장 깔끔해요.'},
+  {tab:'prompt',sec:'숙련자용',sel:'.pe-enter',t:'화면에서 직접 편집',b:'글자·도형·사진을 직접 옮기고 크기와 순서를 바꿀 수 있어요. 편집 중에는 \'? 단축키\' 버튼으로 자세한 사용법을 볼 수 있고, 가로형·세로형 편집은 따로 저장됩니다.'},
+  {tab:'prompt',sec:'숙련자용',sel:'[data-tour="save"]',t:'저장하기',b:'포스터는 PNG 이미지로, 영상은 오른쪽 아래 \'비디오 파일로 만들기\'로 저장합니다.'},
+];
+function TourIntro({onYes,onNo}){
+  useEffect(()=>{ const h=e=>{ if(e.key==='Escape'){ e.stopPropagation(); onNo(); } }; window.addEventListener('keydown',h,true); return()=>window.removeEventListener('keydown',h,true); },[]);
+  return(<div className="modal tour-intro"><div className="mcard rcard tcard">
+    <div className="tour-ico">👋</div>
+    <div className="rq">처음이신가요?</div>
+    <div className="rd">사용 방법을 익혀보시겠습니까?<br/>1~2분이면 <b>입문자용</b>과 <b>숙련자용</b> 기능을 차례로 둘러볼 수 있어요.</div>
+    <div className="mf"><button className="btn" onClick={onNo}>아니오</button><button className="btn cta" autoFocus onClick={onYes}>예</button></div>
+    <div className="tour-foot">나중에 상단의 <b>? 사용법</b> 버튼으로 언제든 다시 볼 수 있습니다.</div>
+  </div></div>);
+}
+function Tour({step,setStep,onClose,goTab,prepare}){
+  const [rect,setRect]=useState(null); const [vw,setVw]=useState([window.innerWidth,window.innerHeight]); const tipRef=useRef(null); const [tipH,setTipH]=useState(180);
+  const S=TOUR_STEPS[step], N=TOUR_STEPS.length, done=step>=N;
+  const secSteps=S?TOUR_STEPS.filter(x=>x.sec===S.sec):[], secIdx=S?secSteps.indexOf(S)+1:0;
+  useEffect(()=>{ if(done){ setRect(null); return; } goTab(S.tab); if(S.demo) prepare(); let alive=true, scrolled=false;
+    const find=()=>{ const els=[...document.querySelectorAll(S.sel)].filter(el=>el.offsetParent!==null); return els[0]||null; };
+    const tick=()=>{ if(!alive)return; const el=find(); if(el){ if(!scrolled){ scrolled=true; try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} } const r=el.getBoundingClientRect(); setRect(o=>(o&&Math.abs(o.x-r.x)<1&&Math.abs(o.y-r.y)<1&&Math.abs(o.w-r.width)<1&&Math.abs(o.h-r.height)<1)?o:{x:r.x,y:r.y,w:r.width,h:r.height}); } else setRect(null); setTimeout(tick,200); };
+    const t0=setTimeout(tick,60); return()=>{ alive=false; clearTimeout(t0); }; },[step]);
+  useEffect(()=>{ const r=()=>setVw([window.innerWidth,window.innerHeight]); window.addEventListener('resize',r); return()=>window.removeEventListener('resize',r); },[]);
+  useEffect(()=>{ if(tipRef.current) setTipH(tipRef.current.offsetHeight); });
+  useEffect(()=>{ const h=e=>{ if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); onClose(); } else if(e.key==='ArrowRight'||e.key==='Enter'){ e.stopPropagation(); e.preventDefault(); setStep(s=>s+1); } else if(e.key==='ArrowLeft'){ e.stopPropagation(); e.preventDefault(); setStep(s=>Math.max(0,s-1)); } else if(e.key===' '){ e.stopPropagation(); e.preventDefault(); } };
+    window.addEventListener('keydown',h,true); return()=>window.removeEventListener('keydown',h,true); },[step]);
+  const [W,H]=vw, pad=6, TW=330;
+  let tip={left:W/2-TW/2,top:H/2-tipH/2}, arrow=null;
+  if(rect&&!done){ const R={x:rect.x-pad,y:rect.y-pad,w:rect.w+2*pad,h:rect.h+2*pad}, g=14;
+    if(R.x+R.w+g+TW<W-10){ tip={left:R.x+R.w+g,top:Math.max(10,Math.min(H-tipH-10,R.y+R.h/2-tipH/2))}; arrow='l'; }
+    else if(R.x-g-TW>10){ tip={left:R.x-g-TW,top:Math.max(10,Math.min(H-tipH-10,R.y+R.h/2-tipH/2))}; arrow='r'; }
+    else if(R.y+R.h+g+tipH<H-10){ tip={left:Math.max(10,Math.min(W-TW-10,R.x+R.w/2-TW/2)),top:R.y+R.h+g}; arrow='t'; }
+    else { tip={left:Math.max(10,Math.min(W-TW-10,R.x+R.w/2-TW/2)),top:Math.max(10,R.y-g-tipH)}; arrow='b'; } }
+  return(<div className="tour" onMouseDown={e=>e.stopPropagation()}>
+    <div className="tour-block"/>
+    {rect&&!done?<div className="tour-spot" style={{left:rect.x-pad,top:rect.y-pad,width:rect.w+2*pad,height:rect.h+2*pad}}/>:<div className="tour-dim"/>}
+    <div ref={tipRef} className={`tour-tip ${arrow?'a-'+arrow:''}`} style={{left:tip.left,top:tip.top,width:TW}}>
+      {done?<>
+        <div className="tour-h"><span className="tour-sec">완료</span></div>
+        <div className="tour-t">사용 방법 안내가 끝났습니다 🎉</div>
+        <div className="tour-b">이제 직접 만들어 보세요. 다시 보고 싶으면 상단의 <b>? 사용법</b> 버튼을 누르면 됩니다.</div>
+        <div className="tour-nav"><span/><button className="btn cta" autoFocus onClick={onClose}>시작하기</button></div>
+      </>:<>
+        <div className="tour-h"><span className="tour-sec">{S.sec}</span><span className="tour-n">{secIdx} / {secSteps.length}</span><button className="tour-x" onClick={onClose} title="안내 닫기 (Esc)">건너뛰기 ✕</button></div>
+        <div className="tour-t">{S.t}</div>
+        <div className="tour-b">{S.b}</div>
+        <div className="tour-bar"><i style={{width:`${(step+1)/N*100}%`}}/></div>
+        <div className="tour-nav"><button className="btn" disabled={step===0} onClick={()=>setStep(s=>Math.max(0,s-1))}>← 이전</button>
+          <button className="btn cta" autoFocus onClick={()=>setStep(s=>s+1)}>{step===N-1?'마치기':TOUR_STEPS[step+1]&&TOUR_STEPS[step+1].sec!==S.sec?'숙련자용으로 →':'다음 →'}</button></div>
+      </>}
+    </div>
+  </div>);
+}
 
 function App(){
   const eng=useRef(null); if(!eng.current) eng.current=new SoundEngine();
@@ -1198,7 +1269,7 @@ function App(){
   const [ratio,setRatio]=useState('169');
   const [endFade,setEndFade]=useState(true);
   const [loopOn,setLoopOn]=useState(true); const loopRef=useRef(true); loopRef.current=loopOn;
-  const [reportOpen,setReportOpen]=useState(true);
+  const [reportOpen,setReportOpen]=useState(true); const [tourAsk,setTourAsk]=useState(()=>!tourSeen()); const [tourStep,setTourStep]=useState(null); const genRef=useRef(null);
   const [imgErr,setImgErr]=useState('');
   const [bgmVol,setBgmVol]=useState(.6),[sfxVol,setSfxVol]=useState(.8),[sfxOn,setSfxOn]=useState(true);
   const [status,_setStatus]=useState('idle'); const statusRef=useRef('idle'); const setStatus=s=>{statusRef.current=s;_setStatus(s);};
@@ -1272,7 +1343,7 @@ function App(){
   useEffect(()=>{const f=()=>setIsFs(!!document.fullscreenElement);document.addEventListener('fullscreenchange',f);return()=>document.removeEventListener('fullscreenchange',f);},[]);
   const keyRef=useRef(); keyRef.current={togglePlay,toggleFs,toStart};
   useEffect(()=>{if(!askReset)return;const h=ev=>{if(ev.key==='Escape')setAskReset(false);};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h);},[askReset]);
-  useEffect(()=>{const h=ev=>{if(/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)||statusRef.current==='rendering'||document.querySelector('.modal'))return; if(ev.code==='Space'){ev.preventDefault();keyRef.current.togglePlay();} else if(ev.key==='f'||ev.key==='F')keyRef.current.toggleFs(); else if(ev.key==='Home')keyRef.current.toStart();};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h);},[]);
+  useEffect(()=>{const h=ev=>{if(/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)||statusRef.current==='rendering'||document.querySelector('.modal')||document.querySelector('.tour'))return; if(ev.code==='Space'){ev.preventDefault();keyRef.current.togglePlay();} else if(ev.key==='f'||ev.key==='F')keyRef.current.toggleFs(); else if(ev.key==='Home')keyRef.current.toStart();};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h);},[]);
 
   /* image */
   const loadFile=f=>{
@@ -1346,6 +1417,7 @@ function App(){
   const peRenderHidden=k=>{ if(!ptSpec||!ptUsed)return null; const [w,h]=ratio==='169'?[1920,1080]:[1080,1920]; return ptRender(ptSpec,ptUsed,w,h,{logo:logoRef.current,logoW:logoWRef.current,mark:markRef.current,photo:ptPhoto,dept:dept.trim(),edits:ptEdits,hide:k},ptVariant); };
   const enterEdit=()=>{ if(statusRef.current==='playing'){ eng.current.pause(); setStatus('paused'); } if(ptDesign==='auto'&&ptUsed){ pinRef.current=true; setPtDesign(ptUsed); } setPtEditMode(true); };
   previewRef.current=null;
+  const tourPrepare=()=>{ if(ptResult)return; if(!ptText.trim()){ const ex=PT_EX[0]; setPtText(ex.text); setPtDesign(ex.design); setTimeout(()=>genRef.current&&genRef.current(),120); } else setTimeout(()=>genRef.current&&genRef.current(),60); };
   const ptGenerate=async()=>{ if(!ptText.trim())return; setPtBusy(true); let spec=null, des=ptDesign, via='기본 자동 디자인';
     if(ptEngine==='claude'&&ptKey.trim()){ try{ setPtMsg({state:'busy',text:'Claude AI가 내용을 읽고 포스터를 설계하는 중…'}); const r=await ptClaude(ptText,ptKey.trim(),ptModel); spec=r.spec; if(ptDesign==='auto'&&r.design)des=r.design; via='Claude AI'; }
       catch(err){ setPtMsg({state:'warn',text:`Claude 연결 실패(${String(err.message).slice(0,50)}) → 기본 자동 디자인으로 만듭니다.`}); } }
@@ -1353,6 +1425,7 @@ function App(){
     tRef.current=0; loopIdx.current=0; if(statusRef.current!=='rendering'){ eng.current.stop(); setStatus('idle'); }
     setPtSpec(spec); const r=ptDraw(spec,des,ptVariant); if(des!==ptDesign&&ptDesign==='auto'&&via==='Claude AI'){ setPtDesign(des); }
     setPtBusy(false); setPtMsg(m=>m&&m.state==='warn'?m:{state:'ok',text:`${via}로 포스터를 만들었습니다 · ${r?PT_DESIGN[r.design.id].name:''}. 재생 버튼을 누르면 요소별 모션그래픽으로 재생됩니다. '구역별 편집'에서 고치면 영상에도 바로 반영됩니다.`}); };
+  genRef.current=ptGenerate;
   const ptRegen=()=>{ if(!ptSpec)return; const cur=(ptDesign!=='auto'?ptDesign:null)||ptUsed||ptRecommend(ptSpec,!!ptPhoto); const [g0,a0]=cur.split('-');
     const pool=PT_DESIGNS.filter(d=>d.id!==cur&&(d.group===g0||d.arch===a0)); const idx=(ptVariant+1)%pool.length; setPtDesign(pool[(Math.floor(Math.random()*pool.length)+idx)%pool.length].id); setPtVariant(v=>v+1); tRef.current=0; loopIdx.current=0; if(statusRef.current!=='rendering'){ eng.current.stop(); setStatus('idle'); } };
   const ptSave=(rk)=>{ if(!ptSpec||!ptResult)return; const cur=ratio===rk; const id=ptUsed||ptRecommend(ptSpec,!!ptPhoto); const [w,h]=rk==='169'?[1920,1080]:[1080,1920];
@@ -1366,7 +1439,7 @@ function App(){
       <h1>바른세상병원 AX 스튜디오</h1>
       <span className="ver">{VERSION}</span>
       <span className="hsub">모션그래픽 & 사운드 자동 제작 프로그램</span>
-      <div className="hr"><div className="badge-green"><i/>GREEN: 공개·원내 공지 데이터 전용</div></div>
+      <div className="hr"><button className="tour-btn" onClick={()=>{ setPtEditMode(false); setTourStep(0); }} title="사용 방법 안내 다시 보기">? 사용법</button><div className="badge-green"><i/>GREEN: 공개·원내 공지 데이터 전용</div></div>
     </header>
 
     <div className="main" style={{gridTemplateColumns:`clamp(290px,22vw,340px) minmax(0,1fr) ${reportOpen?"clamp(250px,19vw,310px)":"48px"}`}}>
@@ -1431,7 +1504,7 @@ function App(){
 
       <section className="center">
         <div className="ctool">
-          <div className="seg"><button className={ratio==='169'?'on':''} onClick={()=>setRatio('169')}>가로형 영상{tab==='prompt'&&hasEdits('169')?<i className="svok" title="직접 편집 저장됨">✓</i>:null}</button><button className={ratio==='916'?'on':''} onClick={()=>setRatio('916')}>세로형 영상{tab==='prompt'&&hasEdits('916')?<i className="svok" title="직접 편집 저장됨">✓</i>:null}</button></div>
+          <div className="seg" data-tour="ratio"><button className={ratio==='169'?'on':''} onClick={()=>setRatio('169')}>가로형 영상{tab==='prompt'&&hasEdits('169')?<i className="svok" title="직접 편집 저장됨">✓</i>:null}</button><button className={ratio==='916'?'on':''} onClick={()=>setRatio('916')}>세로형 영상{tab==='prompt'&&hasEdits('916')?<i className="svok" title="직접 편집 저장됨">✓</i>:null}</button></div>
           <div className={`live ${status==='playing'||status==='rendering'?'on':''}`}><i/>{status==='playing'?'LIVE PREVIEW':status==='rendering'?'REC':status==='paused'?'일시정지':'대기 중'}</div>
           <div className="seg endseg" title="영상 마지막 처리"><button className={endFade?"on":""} onClick={()=>setEndFade(true)}>엔딩 페이드 아웃</button><button className={!endFade?"on":""} onClick={()=>setEndFade(false)}>마지막 화면 유지</button></div>
           <span className="specs">{posterOn?(SRC.motion==='elements'&&SRC.elems?'요소별 모션그래픽':'포스터 챕터 모션'):st.name} · {ratio==='169'?'1920×1080':'1080×1920'} · 30fps</span>
@@ -1496,6 +1569,8 @@ function App(){
 
     <footer className="sbar"><span><i className="dot" style={status==='rendering'?{background:'#EF4444'}:null}/>{statusTxt}</span><span>단축키 · Space 재생/일시정지 · Home 처음으로 · F 전체화면</span><span className="r">Program by <b>홍보부 영상팀</b> · 바른세상병원 AX 스튜디오 {VERSION}</span></footer>
 
+    {tourAsk&&<TourIntro onNo={()=>{ tourMark(); setTourAsk(false); }} onYes={()=>{ tourMark(); setTourAsk(false); setPtEditMode(false); setTourStep(0); }}/>}
+    {tourStep!=null&&<Tour step={tourStep} setStep={setTourStep} onClose={()=>setTourStep(null)} goTab={t=>{ if(t!==tab) setTab(t); if(!reportOpen) setReportOpen(true); }} prepare={tourPrepare}/>}
     {askEdit&&<div className="modal" onClick={e=>{if(e.target===e.currentTarget)setAskEdit(null);}}><div className="mcard rcard">
       <div className="mh">직접 배치 초기화</div>
       <div className="mb"><div className="rq">직접 배치한 내용이 초기화됩니다</div><div className="rd">포스터 디자인을 바꾸면 배치가 새로 잡히기 때문에, 가로형·세로형에서 직접 옮기거나 키운 위치·크기는 처음 상태로 돌아갑니다. (글자 수정 내용은 유지됩니다)</div></div>

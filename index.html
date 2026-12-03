@@ -430,6 +430,38 @@ li.on .ck svg{stroke-dashoffset:0}
 @keyframes svIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 .pe-gx.lock,.pe-gy.lock{background:transparent}
 .pe-gx.lock{border-left:1px dashed #FF2EA6}.pe-gy.lock{border-top:1px dashed #FF2EA6}
+/* ---- tutorial ---- */
+.tour-btn{height:26px;padding:0 11px;margin-right:10px;border-radius:13px;border:1px solid #3d5a8a;background:rgba(45,127,249,.14);color:#cfe0ff;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.tour-btn:hover{background:#2D7FF9;color:#fff;border-color:#2D7FF9}
+.tcard{width:min(400px,92vw);text-align:center;padding:26px 24px 16px}
+.tcard .tour-ico{font-size:34px;margin-bottom:6px}
+.tcard .rq{font-size:20px}
+.tcard .rd{font-size:13px;margin-top:6px}
+.tcard .mf{justify-content:center;margin-top:18px;gap:10px}
+.tcard .mf .btn{min-width:96px;height:36px;font-size:14px}
+.tour-foot{margin-top:14px;font-size:11px;color:#888}
+.tour{position:fixed;inset:0;z-index:200}
+.tour-block{position:absolute;inset:0}
+.tour-dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.tour-spot{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.62),0 0 0 2px #2D7FF9,0 0 22px 4px rgba(45,127,249,.55);pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
+.tour-tip{position:fixed;background:#1f2430;border:1px solid #3a4560;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.55);padding:14px 16px 12px;color:#e8ecf4;transition:left .25s,top .25s}
+.tour-tip::before{content:'';position:absolute;width:12px;height:12px;background:#1f2430;border:1px solid #3a4560;transform:rotate(45deg)}
+.tour-tip.a-l::before{left:-7px;top:calc(50% - 6px);border-right:0;border-top:0}
+.tour-tip.a-r::before{right:-7px;top:calc(50% - 6px);border-left:0;border-bottom:0}
+.tour-tip.a-t::before{top:-7px;left:calc(50% - 6px);border-right:0;border-bottom:0}
+.tour-tip.a-b::before{bottom:-7px;left:calc(50% - 6px);border-left:0;border-top:0}
+.tour-tip:not([class*="a-"])::before{display:none}
+.tour-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.tour-sec{font-size:10.5px;font-weight:800;color:#fff;background:#2D7FF9;border-radius:10px;padding:2px 8px}
+.tour-n{font-size:11px;color:#9aa6bf;font-weight:700}
+.tour-x{margin-left:auto;background:none;border:0;color:#9aa6bf;font:inherit;font-size:11px;cursor:pointer}
+.tour-x:hover{color:#fff}
+.tour-t{font-size:16px;font-weight:800;margin-bottom:4px}
+.tour-b{font-size:13px;line-height:1.6;color:#c9d2e3}
+.tour-bar{height:3px;background:#2e3648;border-radius:2px;margin:12px 0 10px;overflow:hidden}
+.tour-bar i{display:block;height:100%;background:#2D7FF9;transition:width .25s}
+.tour-nav{display:flex;justify-content:space-between;gap:8px}
+.tour-nav .btn{height:30px}
 </style></head><body><div id="root"></div>
 <script>//---------------------------------------------------------------------
 //
@@ -10357,7 +10389,8 @@ function Group({
 }) {
   const [o, setO] = useState(o0);
   return /*#__PURE__*/React.createElement("div", {
-    className: "grp"
+    className: "grp",
+    "data-tour": title
   }, /*#__PURE__*/React.createElement("div", {
     className: "grp-h",
     onClick: () => setO(!o)
@@ -11108,7 +11141,8 @@ function PromptPanel(p) {
   }, "🔀 다른 디자인"), /*#__PURE__*/React.createElement("span", {
     className: "ptsz"
   }, ratio === '169' ? '가로형 · 1920×1080' : '세로형 · 1080×1920')), /*#__PURE__*/React.createElement("div", {
-    className: "ptrow"
+    className: "ptrow",
+    "data-tour": "save"
   }, /*#__PURE__*/React.createElement("button", {
     className: "btn",
     onClick: () => onSave('169'),
@@ -12899,6 +12933,354 @@ function PosterEditor({
     }
   }, "▾"))));
 }
+/* ================================================================ TUTORIAL (first-run tour) */
+const TOUR_KEY = 'barunAxTourSeen_v1';
+const tourSeen = () => {
+  try {
+    return !!localStorage.getItem(TOUR_KEY);
+  } catch (e) {
+    return false;
+  }
+};
+const tourMark = () => {
+  try {
+    localStorage.setItem(TOUR_KEY, '1');
+  } catch (e) {}
+};
+const TOUR_STEPS = [{
+  tab: 'template',
+  sec: '입문자용',
+  sel: '.mtabs .ptab:nth-child(1)',
+  t: '영상 제작(입문자용)',
+  b: '템플릿을 고르고 문구만 바꾸면 병원 브랜드 모션 영상이 바로 만들어지는 모드입니다. 처음이라면 여기서 시작하세요.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '[data-tour="원클릭 샘플"]',
+  t: '원클릭 샘플',
+  b: '누르면 문구·디자인·배경음악이 한 번에 채워집니다. 만들려는 영상과 비슷한 샘플을 고른 뒤 고치면 가장 빠릅니다.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '[data-tour="텍스트 초안"]',
+  t: '텍스트 초안',
+  b: '제목·문구·안내를 바꾸면 영상에 바로 반영됩니다. 맨 위 \'부서 입력\'에 부서명을 넣으면 화면에 함께 표시돼요.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '[data-tour="디자인 샘플"]',
+  t: '디자인 샘플',
+  b: '색상·모션·배경음악 분위기를 함께 바꿉니다. 여러 개 눌러 보면서 비교해 보세요.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '[data-tour="원하는 이미지로 영상 제작"]',
+  t: '이미지로 영상 만들기',
+  b: '이미 만든 포스터나 AI 이미지를 끌어다 놓으면, 그 이미지가 장면별로 움직이는 영상이 됩니다.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '[data-tour="ratio"]',
+  t: '가로형 / 세로형',
+  b: '대기실 모니터용은 가로형, 휴대폰·숏폼용은 세로형을 고르세요.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '.transport .tbtns',
+  t: '미리 보기',
+  b: '모션과 사운드를 함께 재생해 봅니다. 키보드 Space로 재생/일시정지할 수 있어요.'
+}, {
+  tab: 'template',
+  sec: '입문자용',
+  sel: '.export .xbtn, .railbtn.cta',
+  t: '비디오 파일로 만들기',
+  b: 'MP4 영상 파일로 저장합니다. 효과음과 배경음악까지 함께 담겨요.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '.mtabs .ptab:nth-child(2)',
+  t: '영상 제작(숙련자용)',
+  b: '안내문 내용을 글로 쓰면 포스터를 자동으로 디자인하고, 요소가 하나씩 등장하는 영상까지 만들어 주는 모드입니다.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '[data-tour="내용 입력"]',
+  t: '내용 입력',
+  b: '\'제목:\', \'부제:\', \'[박스]\' 같은 규칙으로 쓰면 더 정확하게 배치돼요. 오른쪽 위 \'작성 규칙\'을 누르면 규칙과 예시가 나옵니다.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '.ptex',
+  t: '예시 불러오기',
+  b: '처음에는 예시를 불러와서 내용만 고쳐 쓰는 게 가장 쉽습니다.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '.ptactions .xbtn',
+  t: '포스터 + 영상 만들기',
+  b: '누르면 포스터와 영상이 만들어집니다. 내용을 고친 뒤에는 \'내용으로 다시 만들기\'를 누르세요.',
+  demo: true
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '[data-tour="포스터 디자인"]',
+  t: '포스터 디자인',
+  b: '30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '[data-tour="사진 (선택)"]',
+  t: '사진 넣기',
+  b: '강사·원장님 사진을 넣으면 포스터에 함께 배치됩니다. 배경이 투명한 PNG가 가장 깔끔해요.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '.pe-enter',
+  t: '화면에서 직접 편집',
+  b: '글자·도형·사진을 직접 옮기고 크기와 순서를 바꿀 수 있어요. 편집 중에는 \'? 단축키\' 버튼으로 자세한 사용법을 볼 수 있고, 가로형·세로형 편집은 따로 저장됩니다.'
+}, {
+  tab: 'prompt',
+  sec: '숙련자용',
+  sel: '[data-tour="save"]',
+  t: '저장하기',
+  b: '포스터는 PNG 이미지로, 영상은 오른쪽 아래 \'비디오 파일로 만들기\'로 저장합니다.'
+}];
+function TourIntro({
+  onYes,
+  onNo
+}) {
+  useEffect(() => {
+    const h = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onNo();
+      }
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, []);
+  return /*#__PURE__*/React.createElement("div", {
+    className: "modal tour-intro"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mcard rcard tcard"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "tour-ico"
+  }, "👋"), /*#__PURE__*/React.createElement("div", {
+    className: "rq"
+  }, "처음이신가요?"), /*#__PURE__*/React.createElement("div", {
+    className: "rd"
+  }, "사용 방법을 익혀보시겠습니까?", /*#__PURE__*/React.createElement("br", null), "1~2분이면 ", /*#__PURE__*/React.createElement("b", null, "입문자용"), "과 ", /*#__PURE__*/React.createElement("b", null, "숙련자용"), " 기능을 차례로 둘러볼 수 있어요."), /*#__PURE__*/React.createElement("div", {
+    className: "mf"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onNo
+  }, "아니오"), /*#__PURE__*/React.createElement("button", {
+    className: "btn cta",
+    autoFocus: true,
+    onClick: onYes
+  }, "예")), /*#__PURE__*/React.createElement("div", {
+    className: "tour-foot"
+  }, "나중에 상단의 ", /*#__PURE__*/React.createElement("b", null, "? 사용법"), " 버튼으로 언제든 다시 볼 수 있습니다.")));
+}
+function Tour({
+  step,
+  setStep,
+  onClose,
+  goTab,
+  prepare
+}) {
+  const [rect, setRect] = useState(null);
+  const [vw, setVw] = useState([window.innerWidth, window.innerHeight]);
+  const tipRef = useRef(null);
+  const [tipH, setTipH] = useState(180);
+  const S = TOUR_STEPS[step],
+    N = TOUR_STEPS.length,
+    done = step >= N;
+  const secSteps = S ? TOUR_STEPS.filter(x => x.sec === S.sec) : [],
+    secIdx = S ? secSteps.indexOf(S) + 1 : 0;
+  useEffect(() => {
+    if (done) {
+      setRect(null);
+      return;
+    }
+    goTab(S.tab);
+    if (S.demo) prepare();
+    let alive = true,
+      scrolled = false;
+    const find = () => {
+      const els = [...document.querySelectorAll(S.sel)].filter(el => el.offsetParent !== null);
+      return els[0] || null;
+    };
+    const tick = () => {
+      if (!alive) return;
+      const el = find();
+      if (el) {
+        if (!scrolled) {
+          scrolled = true;
+          try {
+            el.scrollIntoView({
+              block: 'center',
+              behavior: 'smooth'
+            });
+          } catch (e) {}
+        }
+        const r = el.getBoundingClientRect();
+        setRect(o => o && Math.abs(o.x - r.x) < 1 && Math.abs(o.y - r.y) < 1 && Math.abs(o.w - r.width) < 1 && Math.abs(o.h - r.height) < 1 ? o : {
+          x: r.x,
+          y: r.y,
+          w: r.width,
+          h: r.height
+        });
+      } else setRect(null);
+      setTimeout(tick, 200);
+    };
+    const t0 = setTimeout(tick, 60);
+    return () => {
+      alive = false;
+      clearTimeout(t0);
+    };
+  }, [step]);
+  useEffect(() => {
+    const r = () => setVw([window.innerWidth, window.innerHeight]);
+    window.addEventListener('resize', r);
+    return () => window.removeEventListener('resize', r);
+  }, []);
+  useEffect(() => {
+    if (tipRef.current) setTipH(tipRef.current.offsetHeight);
+  });
+  useEffect(() => {
+    const h = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.stopPropagation();
+        e.preventDefault();
+        setStep(s => s + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.stopPropagation();
+        e.preventDefault();
+        setStep(s => Math.max(0, s - 1));
+      } else if (e.key === ' ') {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, [step]);
+  const [W, H] = vw,
+    pad = 6,
+    TW = 330;
+  let tip = {
+      left: W / 2 - TW / 2,
+      top: H / 2 - tipH / 2
+    },
+    arrow = null;
+  if (rect && !done) {
+    const R = {
+        x: rect.x - pad,
+        y: rect.y - pad,
+        w: rect.w + 2 * pad,
+        h: rect.h + 2 * pad
+      },
+      g = 14;
+    if (R.x + R.w + g + TW < W - 10) {
+      tip = {
+        left: R.x + R.w + g,
+        top: Math.max(10, Math.min(H - tipH - 10, R.y + R.h / 2 - tipH / 2))
+      };
+      arrow = 'l';
+    } else if (R.x - g - TW > 10) {
+      tip = {
+        left: R.x - g - TW,
+        top: Math.max(10, Math.min(H - tipH - 10, R.y + R.h / 2 - tipH / 2))
+      };
+      arrow = 'r';
+    } else if (R.y + R.h + g + tipH < H - 10) {
+      tip = {
+        left: Math.max(10, Math.min(W - TW - 10, R.x + R.w / 2 - TW / 2)),
+        top: R.y + R.h + g
+      };
+      arrow = 't';
+    } else {
+      tip = {
+        left: Math.max(10, Math.min(W - TW - 10, R.x + R.w / 2 - TW / 2)),
+        top: Math.max(10, R.y - g - tipH)
+      };
+      arrow = 'b';
+    }
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    className: "tour",
+    onMouseDown: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "tour-block"
+  }), rect && !done ? /*#__PURE__*/React.createElement("div", {
+    className: "tour-spot",
+    style: {
+      left: rect.x - pad,
+      top: rect.y - pad,
+      width: rect.w + 2 * pad,
+      height: rect.h + 2 * pad
+    }
+  }) : /*#__PURE__*/React.createElement("div", {
+    className: "tour-dim"
+  }), /*#__PURE__*/React.createElement("div", {
+    ref: tipRef,
+    className: `tour-tip ${arrow ? 'a-' + arrow : ''}`,
+    style: {
+      left: tip.left,
+      top: tip.top,
+      width: TW
+    }
+  }, done ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "tour-h"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "tour-sec"
+  }, "완료")), /*#__PURE__*/React.createElement("div", {
+    className: "tour-t"
+  }, "사용 방법 안내가 끝났습니다 🎉"), /*#__PURE__*/React.createElement("div", {
+    className: "tour-b"
+  }, "이제 직접 만들어 보세요. 다시 보고 싶으면 상단의 ", /*#__PURE__*/React.createElement("b", null, "? 사용법"), " 버튼을 누르면 됩니다."), /*#__PURE__*/React.createElement("div", {
+    className: "tour-nav"
+  }, /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("button", {
+    className: "btn cta",
+    autoFocus: true,
+    onClick: onClose
+  }, "시작하기"))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "tour-h"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "tour-sec"
+  }, S.sec), /*#__PURE__*/React.createElement("span", {
+    className: "tour-n"
+  }, secIdx, " / ", secSteps.length), /*#__PURE__*/React.createElement("button", {
+    className: "tour-x",
+    onClick: onClose,
+    title: "안내 닫기 (Esc)"
+  }, "건너뛰기 ✕")), /*#__PURE__*/React.createElement("div", {
+    className: "tour-t"
+  }, S.t), /*#__PURE__*/React.createElement("div", {
+    className: "tour-b"
+  }, S.b), /*#__PURE__*/React.createElement("div", {
+    className: "tour-bar"
+  }, /*#__PURE__*/React.createElement("i", {
+    style: {
+      width: `${(step + 1) / N * 100}%`
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "tour-nav"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    disabled: step === 0,
+    onClick: () => setStep(s => Math.max(0, s - 1))
+  }, "← 이전"), /*#__PURE__*/React.createElement("button", {
+    className: "btn cta",
+    autoFocus: true,
+    onClick: () => setStep(s => s + 1)
+  }, step === N - 1 ? '마치기' : TOUR_STEPS[step + 1] && TOUR_STEPS[step + 1].sec !== S.sec ? '숙련자용으로 →' : '다음 →')))));
+}
 function App() {
   const eng = useRef(null);
   if (!eng.current) eng.current = new SoundEngine();
@@ -12921,6 +13303,9 @@ function App() {
   const loopRef = useRef(true);
   loopRef.current = loopOn;
   const [reportOpen, setReportOpen] = useState(true);
+  const [tourAsk, setTourAsk] = useState(() => !tourSeen());
+  const [tourStep, setTourStep] = useState(null);
+  const genRef = useRef(null);
   const [imgErr, setImgErr] = useState('');
   const [bgmVol, setBgmVol] = useState(.6),
     [sfxVol, setSfxVol] = useState(.8),
@@ -13257,7 +13642,7 @@ function App() {
   }, [askReset]);
   useEffect(() => {
     const h = ev => {
-      if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || statusRef.current === 'rendering' || document.querySelector('.modal')) return;
+      if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || statusRef.current === 'rendering' || document.querySelector('.modal') || document.querySelector('.tour')) return;
       if (ev.code === 'Space') {
         ev.preventDefault();
         keyRef.current.togglePlay();
@@ -13675,6 +14060,15 @@ function App() {
     setPtEditMode(true);
   };
   previewRef.current = null;
+  const tourPrepare = () => {
+    if (ptResult) return;
+    if (!ptText.trim()) {
+      const ex = PT_EX[0];
+      setPtText(ex.text);
+      setPtDesign(ex.design);
+      setTimeout(() => genRef.current && genRef.current(), 120);
+    } else setTimeout(() => genRef.current && genRef.current(), 60);
+  };
   const ptGenerate = async () => {
     if (!ptText.trim()) return;
     setPtBusy(true);
@@ -13716,6 +14110,7 @@ function App() {
       text: `${via}로 포스터를 만들었습니다 · ${r ? PT_DESIGN[r.design.id].name : ''}. 재생 버튼을 누르면 요소별 모션그래픽으로 재생됩니다. '구역별 편집'에서 고치면 영상에도 바로 반영됩니다.`
     });
   };
+  genRef.current = ptGenerate;
   const ptRegen = () => {
     if (!ptSpec) return;
     const cur = (ptDesign !== 'auto' ? ptDesign : null) || ptUsed || ptRecommend(ptSpec, !!ptPhoto);
@@ -13766,7 +14161,14 @@ function App() {
     className: "hsub"
   }, "모션그래픽 & 사운드 자동 제작 프로그램"), /*#__PURE__*/React.createElement("div", {
     className: "hr"
-  }, /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "tour-btn",
+    onClick: () => {
+      setPtEditMode(false);
+      setTourStep(0);
+    },
+    title: "사용 방법 안내 다시 보기"
+  }, "? 사용법"), /*#__PURE__*/React.createElement("div", {
     className: "badge-green"
   }, /*#__PURE__*/React.createElement("i", null), "GREEN: 공개·원내 공지 데이터 전용"))), /*#__PURE__*/React.createElement("div", {
     className: "main",
@@ -14052,7 +14454,8 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "ctool"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "seg"
+    className: "seg",
+    "data-tour": "ratio"
   }, /*#__PURE__*/React.createElement("button", {
     className: ratio === '169' ? 'on' : '',
     onClick: () => setRatio('169')
@@ -14260,7 +14663,27 @@ function App() {
     } : null
   }), statusTxt), /*#__PURE__*/React.createElement("span", null, "단축키 · Space 재생/일시정지 · Home 처음으로 · F 전체화면"), /*#__PURE__*/React.createElement("span", {
     className: "r"
-  }, "Program by ", /*#__PURE__*/React.createElement("b", null, "홍보부 영상팀"), " · 바른세상병원 AX 스튜디오 ", VERSION)), askEdit && /*#__PURE__*/React.createElement("div", {
+  }, "Program by ", /*#__PURE__*/React.createElement("b", null, "홍보부 영상팀"), " · 바른세상병원 AX 스튜디오 ", VERSION)), tourAsk && /*#__PURE__*/React.createElement(TourIntro, {
+    onNo: () => {
+      tourMark();
+      setTourAsk(false);
+    },
+    onYes: () => {
+      tourMark();
+      setTourAsk(false);
+      setPtEditMode(false);
+      setTourStep(0);
+    }
+  }), tourStep != null && /*#__PURE__*/React.createElement(Tour, {
+    step: tourStep,
+    setStep: setTourStep,
+    onClose: () => setTourStep(null),
+    goTab: t => {
+      if (t !== tab) setTab(t);
+      if (!reportOpen) setReportOpen(true);
+    },
+    prepare: tourPrepare
+  }), askEdit && /*#__PURE__*/React.createElement("div", {
     className: "modal",
     onClick: e => {
       if (e.target === e.currentTarget) setAskEdit(null);
