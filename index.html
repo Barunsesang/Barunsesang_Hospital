@@ -7014,11 +7014,13 @@ function drawPoster(g, W, H, t, S, A, st, TL) {
         c.shadowBlur = 3 * cq;
         c.shadowOffsetY = 1 * cq;
       }
-      rr(c, x, y, dw, dh, radius);
+      const ins = 1.5;
+      rr(c, x + ins, y + ins, dw - 2 * ins, dh - 2 * ins, Math.max(0, radius - ins));
       c.fillStyle = '#fff';
       c.fill();
       c.shadowColor = 'transparent';
-      c.clip();
+      rr(c, x, y, dw, dh, radius);
+      c.clip(); /* white base inset 1.5px so its anti-aliased rim stays hidden under the image (no shimmering white line while zooming) */
       c.drawImage(img, sx, sy, sw, sh, x, y, dw, dh);
       c.restore();
     };

@@ -688,7 +688,7 @@ function drawPoster(g,W,H,t,S,A,st,TL){
   /* card = shadow + white base + image. Fully opaque it is drawn directly; while fading it is first flattened into an
      offscreen layer and that layer is faded as one piece (otherwise the white base bleeds through the half-transparent image = white flicker) */
   const card=(sx,sy,sw,sh,dx,dy,dw,dh,alpha,radius)=>{ if(alpha<=0)return;
-    const paint=(c,x,y,sh_)=>{ c.save(); if(sh_){c.shadowColor='rgba(0,0,0,.5)'; c.shadowBlur=3*cq; c.shadowOffsetY=1*cq;} rr(c,x,y,dw,dh,radius); c.fillStyle='#fff'; c.fill(); c.shadowColor='transparent'; c.clip(); c.drawImage(img,sx,sy,sw,sh,x,y,dw,dh); c.restore(); };
+    const paint=(c,x,y,sh_)=>{ c.save(); if(sh_){c.shadowColor='rgba(0,0,0,.5)'; c.shadowBlur=3*cq; c.shadowOffsetY=1*cq;} const ins=1.5; rr(c,x+ins,y+ins,dw-2*ins,dh-2*ins,Math.max(0,radius-ins)); c.fillStyle='#fff'; c.fill(); c.shadowColor='transparent'; rr(c,x,y,dw,dh,radius); c.clip(); /* white base inset 1.5px so its anti-aliased rim stays hidden under the image (no shimmering white line while zooming) */ c.drawImage(img,sx,sy,sw,sh,x,y,dw,dh); c.restore(); };
     if(alpha>=.999){ paint(g,dx,dy,true); return; }
     const ks=Math.max(1,Math.abs(g.getTransform().a)), pd=6*cq, lw=Math.ceil((dw+2*pd)*ks), lh=Math.ceil((dh+2*pd)*ks); let L=drawPoster._layer; if(!L){L=drawPoster._layer=document.createElement('canvas');}
     if(L.width<lw||L.height<lh){L.width=Math.max(L.width,lw);L.height=Math.max(L.height,lh);} const lg=L.getContext('2d'); lg.setTransform(1,0,0,1,0,0); lg.clearRect(0,0,lw,lh); lg.setTransform(ks,0,0,ks,0,0);
