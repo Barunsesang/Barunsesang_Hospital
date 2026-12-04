@@ -945,7 +945,7 @@ function PromptPanel(p){
     <div className="ptactions">
       {msg&&<div className={`ana ${msg.state}`}>{msg.text}</div>}
       {result&&result.scale<.62&&<div className="ana warn">내용이 많아 글자가 작아졌습니다. 대기실 모니터에서 읽기 쉽도록 내용을 조금 줄이는 것을 권장합니다.</div>}
-      <button className="xbtn" onClick={onGenerate} disabled={busy||!text.trim()}><Svg d={IC.layers}/>{busy?'포스터 만드는 중…':result?'내용으로 다시 만들기':'포스터 + 영상 만들기'}</button>
+      <button className="xbtn" onClick={onGenerate} disabled={busy||!text.trim()}><Svg d={IC.layers}/>{busy?'포스터 만드는 중…':result?'위 내용으로 영상 제작':'포스터 + 영상 만들기'}</button>
       <div className="ptrow">
         <button className="btn" onClick={onRegen} disabled={!result||busy}>🔀 다른 디자인</button>
         <span className="ptsz">{ratio==='169'?'가로형 · 1920×1080':'세로형 · 1080×1920'}</span>
@@ -1283,7 +1283,7 @@ const TOUR_STEPS=[
   {tab:'prompt',sec:'숙련자용',sel:'.mtabs .ptab:nth-child(2)',t:'영상 제작(숙련자용)',b:'안내문 내용을 글로 쓰면 포스터를 자동으로 디자인하고, 요소가 하나씩 등장하는 영상까지 만들어 주는 모드입니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="내용 입력"]',t:'내용 입력',b:'\'제목:\', \'부제:\', \'[박스]\' 같은 규칙으로 쓰면 더 정확하게 배치돼요. 오른쪽 위 \'작성 규칙\'을 누르면 규칙과 예시가 나옵니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'.ptex',t:'예시 불러오기',b:'처음에는 예시를 불러와서 내용만 고쳐 쓰는 게 가장 쉽습니다.'},
-  {tab:'prompt',sec:'숙련자용',sel:'.ptactions .xbtn',t:'포스터 + 영상 만들기',b:'누르면 포스터와 영상이 만들어집니다. 내용이나 AI 엔진·사진을 바꾼 뒤에는 \'내용으로 다시 만들기\'를 누르세요. 바로 아래에서 다른 디자인 보기와 포스터 저장도 할 수 있어요.',demo:true},
+  {tab:'prompt',sec:'숙련자용',sel:'.ptactions .xbtn',t:'포스터 + 영상 만들기',b:'누르면 포스터와 영상이 만들어집니다. 내용이나 AI 엔진·사진을 바꾼 뒤에는 \'위 내용으로 영상 제작\'를 누르세요. 바로 아래에서 다른 디자인 보기와 포스터 저장도 할 수 있어요.',demo:true},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="사진 (선택)"]',t:'사진 넣기',b:'강사·원장님 사진을 넣으면 포스터에 함께 배치됩니다. 배경이 투명한 PNG가 가장 깔끔해요.'},
   {tab:'prompt',sec:'숙련자용',sel:'[data-tour="포스터 디자인"]',t:'포스터 디자인',b:'30가지 디자인 중에서 고르거나 \'다른 디자인\'으로 바꿔 볼 수 있어요. 가로형·세로형 크기에 맞춰 자동으로 배치됩니다.'},
   {tab:'prompt',sec:'숙련자용',sel:'.pe-enter',t:'화면에서 직접 편집',b:'글자·도형·사진을 직접 옮기고 크기와 순서를 바꿀 수 있어요. 편집 중에는 \'? 단축키\' 버튼으로 자세한 사용법을 볼 수 있고, 가로형·세로형 편집은 따로 저장됩니다.'},
