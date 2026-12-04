@@ -494,6 +494,22 @@ li.on .ck svg{stroke-dashoffset:0}
 .mus-b .btn{height:30px;font-size:12px;padding:0 10px}
 .mus-n{font-size:11px;opacity:.6;margin-top:8px;line-height:1.45}
 .mus-e{font-size:12px;color:#fca5a5;margin-top:6px}
+/* photo cropper */
+.crop-card{width:auto;min-width:min(560px,94vw);max-width:94vw}
+.crop-r{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.crop-r .btn{height:30px;font-size:12px;padding:0 11px}
+.crop-r .btn.on{background:rgba(45,127,249,.22);border-color:#2d7ff9;color:#cfe0ff}
+.crop-box{position:relative;margin:0 auto;user-select:none;touch-action:none;background:repeating-conic-gradient(#3a3a3a 0 25%,#2e2e2e 0 50%) 0 0/16px 16px}
+.crop-box img{display:block;pointer-events:none}
+.crop-sel{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.6);outline:2px solid #fff;cursor:move}
+.crop-box{overflow:hidden}
+.crop-sel i{position:absolute;background:rgba(255,255,255,.35);pointer-events:none}
+.crop-sel .g1,.crop-sel .g2{top:0;bottom:0;width:1px}.crop-sel .g1{left:33.33%}.crop-sel .g2{left:66.66%}
+.crop-sel .g3,.crop-sel .g4{left:0;right:0;height:1px}.crop-sel .g3{top:33.33%}.crop-sel .g4{top:66.66%}
+.crop-sel .ch{position:absolute;width:16px;height:16px;background:#fff;border:2px solid #2d7ff9;border-radius:3px}
+.crop-sel .ch.nw{left:-8px;top:-8px;cursor:nwse-resize}.crop-sel .ch.ne{right:-8px;top:-8px;cursor:nesw-resize}
+.crop-sel .ch.sw{left:-8px;bottom:-8px;cursor:nesw-resize}.crop-sel .ch.se{right:-8px;bottom:-8px;cursor:nwse-resize}
+.crop-info{text-align:center;font-size:11.5px;opacity:.65;margin-top:8px;font-variant-numeric:tabular-nums}
 </style></head><body><div id="root"></div>
 <script>//---------------------------------------------------------------------
 //
@@ -8717,7 +8733,8 @@ function ptRender(sp, designId, W, H, assets, variant = 0) {
         gap = 1.5 * U * s;
       const usePhoto = !!photo,
         useIcon = !photo && sp.rows.length <= 4 && (arch === 'event' || arch === 'notice'),
-        sideW = usePhoto ? colW * .36 : useIcon ? colW * .26 : 0,
+        phAr = usePhoto ? photo.img.naturalWidth / photo.img.naturalHeight : 1,
+        sideW = usePhoto ? colW * (phAr > 1.25 ? .44 : .36) : useIcon ? colW * .26 : 0,
         rw = colW - sideW - (sideW ? 2 * U * s : 0);
       const PANEL = L.rows === 'panel',
         pp = PANEL ? 2.8 * U * s : 0;
@@ -8894,15 +8911,23 @@ function ptRender(sp, designId, W, H, assets, variant = 0) {
                   }
                   g.drawImage(img, px + (pw - dw) / 2, y + h - dh, dw, dh);
                 } else {
+                  /* frame follows the photo's own ratio → whole photo visible (no cover-crop) */let fw = pw,
+                    fh = pw / ar;
+                  if (fh > ph) {
+                    fh = ph;
+                    fw = ph * ar;
+                  }
+                  const fx = px + (pw - fw) / 2,
+                    fy = y + (h - fh) / 2,
+                    rad = Math.min(2 * U * s, fw * .08, fh * .08);
                   g.save();
-                  rr(g, px, py, pw, ph, 2 * U * s);
+                  rr(g, fx, fy, fw, fh, rad);
                   g.clip();
-                  const r_ = Math.max(pw / img.naturalWidth, ph / img.naturalHeight);
-                  g.drawImage(img, px + (pw - img.naturalWidth * r_) / 2, py + (ph - img.naturalHeight * r_) / 2, img.naturalWidth * r_, img.naturalHeight * r_);
+                  g.drawImage(img, fx, fy, fw, fh);
                   g.restore();
                   g.strokeStyle = '#fff';
                   g.lineWidth = .6 * U * s;
-                  rr(g, px, py, pw, ph, 2 * U * s);
+                  rr(g, fx, fy, fw, fh, rad);
                   g.stroke();
                 }
               })
@@ -8932,8 +8957,9 @@ function ptRender(sp, designId, W, H, assets, variant = 0) {
     if (photo && !sp.rows.length) {
       const img = photo.img,
         ar = img.naturalWidth / img.naturalHeight,
-        ph = Math.min(land ? colW * .62 : colW * .5, land ? H * .42 : H * .24),
-        pw = Math.min(colW, photo.transparent ? ph * ar : Math.max(ph * ar, ph * .8));
+        mh = Math.min(land ? colW * .62 : colW * .5, land ? H * .42 : H * .24),
+        pw = Math.min(colW, mh * ar),
+        ph = pw / ar;
       secs.photo = {
         h: ph,
         draw: (x, y, w) => {
@@ -8952,8 +8978,7 @@ function ptRender(sp, designId, W, H, assets, variant = 0) {
               g.save();
               rr(g, px, y, pw, ph, 2 * U * s);
               g.clip();
-              const r_ = Math.max(pw / img.naturalWidth, ph / img.naturalHeight);
-              g.drawImage(img, px + (pw - img.naturalWidth * r_) / 2, y + (ph - img.naturalHeight * r_) / 2, img.naturalWidth * r_, img.naturalHeight * r_);
+              g.drawImage(img, px, y, pw, ph);
               g.restore();
               g.strokeStyle = '#fff';
               g.lineWidth = .6 * U * s;
@@ -11212,6 +11237,254 @@ function MusicPicker({
     className: "mus-e"
   }, err));
 }
+
+/* ================================================================ PHOTO CROPPER (expert mode photo) */
+const CROP_RATIOS = [['자유', 0], ['원본', -1], ['1:1', 1], ['3:4 세로', 3 / 4], ['4:3 가로', 4 / 3], ['16:9', 16 / 9]];
+function PhotoCropper({
+  img,
+  init,
+  onApply,
+  onFull,
+  onCancel
+}) {
+  const NW = img.naturalWidth,
+    NH = img.naturalHeight,
+    BW = Math.min(680, window.innerWidth * .86),
+    BH = Math.min(440, window.innerHeight * .56),
+    k = Math.min(BW / NW, BH / NH),
+    DW = NW * k,
+    DH = NH * k;
+  const [rk, setRk] = useState(0),
+    [c, setC] = useState(() => init ? {
+      x: init.x * k,
+      y: init.y * k,
+      w: init.w * k,
+      h: init.h * k
+    } : {
+      x: 0,
+      y: 0,
+      w: DW,
+      h: DH
+    });
+  const drag = useRef(null),
+    boxRef = useRef(null),
+    MIN = 24;
+  const ratioOf = i => {
+    const r = CROP_RATIOS[i][1];
+    return r === -1 ? NW / NH : r;
+  };
+  const fitRatio = i => {
+    const r = ratioOf(i);
+    setRk(i);
+    if (!r) return;
+    setC(o => {
+      const cx = o.x + o.w / 2,
+        cy = o.y + o.h / 2;
+      let w = o.w,
+        h = w / r;
+      if (h > DH) {
+        h = DH;
+        w = h * r;
+      }
+      if (w > DW) {
+        w = DW;
+        h = w / r;
+      }
+      if (h < MIN) {
+        h = MIN;
+        w = h * r;
+      }
+      let x = cx - w / 2,
+        y = cy - h / 2;
+      x = Math.max(0, Math.min(DW - w, x));
+      y = Math.max(0, Math.min(DH - h, y));
+      return {
+        x,
+        y,
+        w,
+        h
+      };
+    });
+  };
+  const pt = e => {
+    const r = boxRef.current.getBoundingClientRect();
+    return {
+      x: e.clientX - r.left,
+      y: e.clientY - r.top
+    };
+  };
+  const down = (e, mode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag.current = {
+      mode,
+      p: pt(e),
+      c0: {
+        ...c
+      }
+    };
+    boxRef.current.setPointerCapture && boxRef.current.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    const d = drag.current;
+    if (!d) return;
+    const p = pt(e),
+      dx = p.x - d.p.x,
+      dy = p.y - d.p.y,
+      o = d.c0,
+      r = ratioOf(rk);
+    if (d.mode === 'move') {
+      setC({
+        ...o,
+        x: Math.max(0, Math.min(DW - o.w, o.x + dx)),
+        y: Math.max(0, Math.min(DH - o.h, o.y + dy))
+      });
+      return;
+    }
+    // corner resize: opposite corner is the anchor
+    const L = d.mode.includes('w'),
+      T = d.mode.includes('n');
+    const ax = L ? o.x + o.w : o.x,
+      ay = T ? o.y + o.h : o.y;
+    let px = Math.max(0, Math.min(DW, p.x)),
+      py = Math.max(0, Math.min(DH, p.y));
+    let w = Math.max(MIN, Math.abs(px - ax)),
+      h = Math.max(MIN, Math.abs(py - ay));
+    if (r) {
+      if (w / h > r) w = h * r;else h = w / r;
+      const mw = L ? ax : DW - ax,
+        mh = T ? ay : DH - ay;
+      if (w > mw) {
+        w = mw;
+        h = w / r;
+      }
+      if (h > mh) {
+        h = mh;
+        w = h * r;
+      }
+    } else {
+      w = Math.min(w, L ? ax : DW - ax);
+      h = Math.min(h, T ? ay : DH - ay);
+    }
+    setC({
+      x: L ? ax - w : ax,
+      y: T ? ay - h : ay,
+      w,
+      h
+    });
+  };
+  const up = () => {
+    drag.current = null;
+  };
+  const apply = () => onApply({
+    x: Math.round(c.x / k),
+    y: Math.round(c.y / k),
+    w: Math.max(1, Math.round(c.w / k)),
+    h: Math.max(1, Math.round(c.h / k))
+  });
+  const reset = () => {
+    setRk(0);
+    setC({
+      x: 0,
+      y: 0,
+      w: DW,
+      h: DH
+    });
+  };
+  useEffect(() => {
+    const h = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancel();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        apply();
+      }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "modal",
+    onClick: e => {
+      if (e.target === e.currentTarget) onCancel();
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mcard crop-card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mh"
+  }, "✂ 사진 자르기 ", /*#__PURE__*/React.createElement("small", {
+    style: {
+      fontWeight: 500,
+      opacity: .6
+    }
+  }, "상자를 끌어서 옮기고, 모서리를 끌어서 크기를 조절하세요")), /*#__PURE__*/React.createElement("div", {
+    className: "mb"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "crop-r"
+  }, CROP_RATIOS.map((r, i) => /*#__PURE__*/React.createElement("button", {
+    key: i,
+    className: `btn ${rk === i ? 'on' : ''}`,
+    onClick: () => fitRatio(i)
+  }, r[0])), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: reset,
+    style: {
+      marginLeft: 'auto'
+    }
+  }, "전체 선택")), /*#__PURE__*/React.createElement("div", {
+    className: "crop-box",
+    ref: boxRef,
+    style: {
+      width: DW,
+      height: DH
+    },
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: up
+  }, /*#__PURE__*/React.createElement("img", {
+    src: img.src,
+    draggable: false,
+    style: {
+      width: DW,
+      height: DH
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "crop-sel",
+    style: {
+      left: c.x,
+      top: c.y,
+      width: c.w,
+      height: c.h
+    },
+    onPointerDown: e => down(e, 'move')
+  }, /*#__PURE__*/React.createElement("i", {
+    className: "g1"
+  }), /*#__PURE__*/React.createElement("i", {
+    className: "g2"
+  }), /*#__PURE__*/React.createElement("i", {
+    className: "g3"
+  }), /*#__PURE__*/React.createElement("i", {
+    className: "g4"
+  }), ['nw', 'ne', 'sw', 'se'].map(m => /*#__PURE__*/React.createElement("b", {
+    key: m,
+    className: `ch ${m}`,
+    onPointerDown: e => down(e, m)
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "crop-info"
+  }, "잘라낼 크기 ", Math.round(c.w / k), " × ", Math.round(c.h / k), " px")), /*#__PURE__*/React.createElement("div", {
+    className: "mf"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onCancel
+  }, "취소"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onFull
+  }, "자르지 않고 사용"), /*#__PURE__*/React.createElement("button", {
+    className: "btn cta",
+    onClick: apply
+  }, "✓ 적용"))));
+}
 function PromptPanel(p) {
   const {
     dept,
@@ -11247,6 +11520,7 @@ function PromptPanel(p) {
     ...s,
     [k]: v
   }));
+  const [cropSrc, setCropSrc] = useState(null); // {img,url,name,transparent,crop?}
   const loadPhoto = f => {
     if (!f) return;
     const rd = new FileReader();
@@ -11269,16 +11543,53 @@ function PromptPanel(p) {
             }
           }
         } catch (e) {}
-        setPhoto({
+        setCropSrc({
           img: im,
           url,
           name: f.name,
-          transparent
+          transparent,
+          crop: null
         });
       };
       im.src = url;
     };
     rd.readAsDataURL(f);
+  };
+  const useFull = o => {
+    setPhoto({
+      img: o.img,
+      url: o.url,
+      name: o.name,
+      transparent: o.transparent,
+      orig: o,
+      crop: null
+    });
+    setCropSrc(null);
+  };
+  const useCrop = (o, cr) => {
+    if (cr.x <= 1 && cr.y <= 1 && cr.w >= o.img.naturalWidth - 2 && cr.h >= o.img.naturalHeight - 2) {
+      useFull(o);
+      return;
+    }
+    const sc = Math.min(1, 2400 / Math.max(cr.w, cr.h)),
+      cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(cr.w * sc));
+    cv.height = Math.max(1, Math.round(cr.h * sc));
+    cv.getContext('2d').drawImage(o.img, cr.x, cr.y, cr.w, cr.h, 0, 0, cv.width, cv.height);
+    const url = o.transparent ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .93),
+      im = new Image();
+    im.onload = () => {
+      setPhoto({
+        img: im,
+        url,
+        name: o.name,
+        transparent: o.transparent,
+        orig: o,
+        crop: cr
+      });
+      setCropSrc(null);
+    };
+    im.src = url;
   };
   const curGroup = (usedDesign || 'trust-notice').split('-')[0];
   const sw = d => {
@@ -11429,7 +11740,21 @@ function PromptPanel(p) {
     style: {
       color: 'var(--dim)'
     }
-  }, photo.transparent ? '배경 투명 PNG · 인물 합성' : '일반 사진 · 둥근 액자')), /*#__PURE__*/React.createElement("button", {
+  }, photo.transparent ? '배경 투명 PNG · 인물 합성' : '일반 사진 · 둥근 액자', photo.crop ? ' · 잘라냄' : '')), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    style: {
+      height: 24,
+      padding: '0 8px'
+    },
+    title: "사진 자르기",
+    onClick: () => {
+      const o = photo.orig || photo;
+      setCropSrc({
+        ...o,
+        crop: photo.crop || null
+      });
+    }
+  }, "✂ 자르기"), /*#__PURE__*/React.createElement("button", {
     className: "btn",
     style: {
       height: 24,
@@ -11453,6 +11778,12 @@ function PromptPanel(p) {
       loadPhoto(e.target.files[0]);
       e.target.value = '';
     }
+  }), cropSrc && /*#__PURE__*/React.createElement(PhotoCropper, {
+    img: cropSrc.img,
+    init: cropSrc.crop,
+    onCancel: () => setCropSrc(null),
+    onFull: () => useFull(cropSrc),
+    onApply: cr => useCrop(cropSrc, cr)
   })), /*#__PURE__*/React.createElement(Group, {
     title: "포스터 디자인",
     right: `${PT_DESIGNS.length}종`

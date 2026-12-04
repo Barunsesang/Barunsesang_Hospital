@@ -926,12 +926,56 @@ function MusicPicker({music,setMusic,start,setStart,len,eng,onBusy}){
   </div>);
 }
 
+/* ================================================================ PHOTO CROPPER (expert mode photo) */
+const CROP_RATIOS=[['자유',0],['원본',-1],['1:1',1],['3:4 세로',3/4],['4:3 가로',4/3],['16:9',16/9]];
+function PhotoCropper({img,init,onApply,onFull,onCancel}){
+  const NW=img.naturalWidth, NH=img.naturalHeight, BW=Math.min(680,window.innerWidth*.86), BH=Math.min(440,window.innerHeight*.56), k=Math.min(BW/NW,BH/NH), DW=NW*k, DH=NH*k;
+  const [rk,setRk]=useState(0), [c,setC]=useState(()=>init?{x:init.x*k,y:init.y*k,w:init.w*k,h:init.h*k}:{x:0,y:0,w:DW,h:DH});
+  const drag=useRef(null), boxRef=useRef(null), MIN=24;
+  const ratioOf=i=>{const r=CROP_RATIOS[i][1]; return r===-1?NW/NH:r;};
+  const fitRatio=(i)=>{ const r=ratioOf(i); setRk(i); if(!r)return; setC(o=>{ const cx=o.x+o.w/2, cy=o.y+o.h/2; let w=o.w, h=w/r; if(h>DH){h=DH;w=h*r;} if(w>DW){w=DW;h=w/r;} if(h<MIN){h=MIN;w=h*r;} let x=cx-w/2, y=cy-h/2; x=Math.max(0,Math.min(DW-w,x)); y=Math.max(0,Math.min(DH-h,y)); return {x,y,w,h}; }); };
+  const pt=e=>{const r=boxRef.current.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top};};
+  const down=(e,mode)=>{ e.preventDefault(); e.stopPropagation(); drag.current={mode,p:pt(e),c0:{...c}}; boxRef.current.setPointerCapture&&boxRef.current.setPointerCapture(e.pointerId); };
+  const move=e=>{ const d=drag.current; if(!d)return; const p=pt(e), dx=p.x-d.p.x, dy=p.y-d.p.y, o=d.c0, r=ratioOf(rk);
+    if(d.mode==='move'){ setC({...o,x:Math.max(0,Math.min(DW-o.w,o.x+dx)),y:Math.max(0,Math.min(DH-o.h,o.y+dy))}); return; }
+    // corner resize: opposite corner is the anchor
+    const L=d.mode.includes('w'), T=d.mode.includes('n'); const ax=L?o.x+o.w:o.x, ay=T?o.y+o.h:o.y;
+    let px=Math.max(0,Math.min(DW,p.x)), py=Math.max(0,Math.min(DH,p.y)); let w=Math.max(MIN,Math.abs(px-ax)), h=Math.max(MIN,Math.abs(py-ay));
+    if(r){ if(w/h>r) w=h*r; else h=w/r; const mw=L?ax:DW-ax, mh=T?ay:DH-ay; if(w>mw){w=mw;h=w/r;} if(h>mh){h=mh;w=h*r;} }
+    else { w=Math.min(w,L?ax:DW-ax); h=Math.min(h,T?ay:DH-ay); }
+    setC({x:L?ax-w:ax,y:T?ay-h:ay,w,h}); };
+  const up=()=>{drag.current=null;};
+  const apply=()=>onApply({x:Math.round(c.x/k),y:Math.round(c.y/k),w:Math.max(1,Math.round(c.w/k)),h:Math.max(1,Math.round(c.h/k))});
+  const reset=()=>{ setRk(0); setC({x:0,y:0,w:DW,h:DH}); };
+  useEffect(()=>{ const h=e=>{ if(e.key==='Escape'){e.preventDefault();onCancel();} else if(e.key==='Enter'){e.preventDefault();apply();} }; window.addEventListener('keydown',h); return()=>window.removeEventListener('keydown',h); });
+  return(<div className="modal" onClick={e=>{if(e.target===e.currentTarget)onCancel();}}><div className="mcard crop-card">
+    <div className="mh">✂ 사진 자르기 <small style={{fontWeight:500,opacity:.6}}>상자를 끌어서 옮기고, 모서리를 끌어서 크기를 조절하세요</small></div>
+    <div className="mb">
+      <div className="crop-r">{CROP_RATIOS.map((r,i)=><button key={i} className={`btn ${rk===i?'on':''}`} onClick={()=>fitRatio(i)}>{r[0]}</button>)}<button className="btn" onClick={reset} style={{marginLeft:'auto'}}>전체 선택</button></div>
+      <div className="crop-box" ref={boxRef} style={{width:DW,height:DH}} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <img src={img.src} draggable={false} style={{width:DW,height:DH}}/>
+        <div className="crop-sel" style={{left:c.x,top:c.y,width:c.w,height:c.h}} onPointerDown={e=>down(e,'move')}>
+          <i className="g1"/><i className="g2"/><i className="g3"/><i className="g4"/>
+          {['nw','ne','sw','se'].map(m=><b key={m} className={`ch ${m}`} onPointerDown={e=>down(e,m)}/>)}
+        </div>
+      </div>
+      <div className="crop-info">잘라낼 크기 {Math.round(c.w/k)} × {Math.round(c.h/k)} px</div>
+    </div>
+    <div className="mf"><button className="btn" onClick={onCancel}>취소</button><button className="btn" onClick={onFull}>자르지 않고 사용</button><button className="btn cta" onClick={apply}>✓ 적용</button></div>
+  </div></div>);
+}
+
 function PromptPanel(p){
   const {dept,setDept,text,setText,spec,setSpec,design,setDesign,usedDesign,photo,setPhoto,engine,setEngine,apiKey,setApiKey,model,setModel,busy,msg,result,onGenerate,onRegen,onSave,ratio}=p;
   const [help,setHelp]=useState(false), [allDesigns,setAllDesigns]=useState(false), [editOpen,setEditOpen]=useState(true);
   const photoRef=useRef(null);
   const upd=(k,v)=>setSpec(s=>({...s,[k]:v}));
-  const loadPhoto=f=>{ if(!f)return; const rd=new FileReader(); rd.onload=()=>{ const url=String(rd.result), im=new Image(); im.onload=()=>{ let transparent=false; try{ const c=document.createElement('canvas'); c.width=40; c.height=40; const g=c.getContext('2d'); g.drawImage(im,0,0,40,40); const d=g.getImageData(0,0,40,40).data; for(let i=3;i<d.length;i+=4){ if(d[i]<200){transparent=true;break;} } }catch(e){} setPhoto({img:im,url,name:f.name,transparent}); }; im.src=url; }; rd.readAsDataURL(f); };
+  const [cropSrc,setCropSrc]=useState(null); // {img,url,name,transparent,crop?}
+  const loadPhoto=f=>{ if(!f)return; const rd=new FileReader(); rd.onload=()=>{ const url=String(rd.result), im=new Image(); im.onload=()=>{ let transparent=false; try{ const c=document.createElement('canvas'); c.width=40; c.height=40; const g=c.getContext('2d'); g.drawImage(im,0,0,40,40); const d=g.getImageData(0,0,40,40).data; for(let i=3;i<d.length;i+=4){ if(d[i]<200){transparent=true;break;} } }catch(e){} setCropSrc({img:im,url,name:f.name,transparent,crop:null}); }; im.src=url; }; rd.readAsDataURL(f); };
+  const useFull=o=>{ setPhoto({img:o.img,url:o.url,name:o.name,transparent:o.transparent,orig:o,crop:null}); setCropSrc(null); };
+  const useCrop=(o,cr)=>{ if(cr.x<=1&&cr.y<=1&&cr.w>=o.img.naturalWidth-2&&cr.h>=o.img.naturalHeight-2){ useFull(o); return; }
+    const sc=Math.min(1,2400/Math.max(cr.w,cr.h)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(cr.w*sc)); cv.height=Math.max(1,Math.round(cr.h*sc)); cv.getContext('2d').drawImage(o.img,cr.x,cr.y,cr.w,cr.h,0,0,cv.width,cv.height);
+    const url=o.transparent?cv.toDataURL('image/png'):cv.toDataURL('image/jpeg',.93), im=new Image(); im.onload=()=>{ setPhoto({img:im,url,name:o.name,transparent:o.transparent,orig:o,crop:cr}); setCropSrc(null); }; im.src=url; };
   const curGroup=(usedDesign||'trust-notice').split('-')[0];
   const sw=d=>{const P=PT_PAL[d.group];const bg=d.arch==='modern'?`linear-gradient(135deg,${P.dark},#000)`:d.arch==='event'?`linear-gradient(180deg,${P.dark} 0 18%,${P.primary} 18% 55%,#fff 55%)`:d.arch==='info'?`linear-gradient(180deg,${P.light} 0 60%,${P.dark} 60%)`:d.arch==='bold'?P.primary:P.paper;return bg;};
   const dBtn=d=>(<button key={d.id} className={`ptd ${design===d.id?'on':''} ${design==='auto'&&usedDesign===d.id?'auto':''}`} title={d.name} onClick={()=>setDesign(d.id)}><span className="ptd-sw" style={{background:sw(d)}}><i style={{background:PT_PAL[d.group].accent}}/></span><span className="ptd-n">{PT_ARCH[d.arch]}</span></button>);
@@ -963,9 +1007,10 @@ function PromptPanel(p){
       {engine==='auto'&&<div className="capnote" style={{marginTop:6}}>인터넷 없이 동작합니다. 작성 규칙을 따르면 더 정확하게 나뉩니다.</div>}
     </Group>
     <Group title="사진 (선택)" right="없어도 됩니다">
-      {photo?<div className="thumb"><img src={photo.url}/><span className="nm">{photo.name}<br/><small style={{color:'var(--dim)'}}>{photo.transparent?'배경 투명 PNG · 인물 합성':'일반 사진 · 둥근 액자'}</small></span><button className="btn" style={{height:24,padding:'0 8px'}} onClick={()=>setPhoto(null)}><Svg d={IC.x}/></button></div>
+      {photo?<div className="thumb"><img src={photo.url}/><span className="nm">{photo.name}<br/><small style={{color:'var(--dim)'}}>{photo.transparent?'배경 투명 PNG · 인물 합성':'일반 사진 · 둥근 액자'}{photo.crop?' · 잘라냄':''}</small></span><button className="btn" style={{height:24,padding:'0 8px'}} title="사진 자르기" onClick={()=>{const o=photo.orig||photo; setCropSrc({...o,crop:photo.crop||null});}}>✂ 자르기</button><button className="btn" style={{height:24,padding:'0 8px'}} onClick={()=>setPhoto(null)}><Svg d={IC.x}/></button></div>
         :<button className="morebtn" style={{marginTop:0}} onClick={()=>photoRef.current.click()}>+ 강사·원장님 사진 넣기 (배경 투명 PNG 권장)</button>}
       <input ref={photoRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{loadPhoto(e.target.files[0]);e.target.value='';}}/>
+      {cropSrc&&<PhotoCropper img={cropSrc.img} init={cropSrc.crop} onCancel={()=>setCropSrc(null)} onFull={()=>useFull(cropSrc)} onApply={cr=>useCrop(cropSrc,cr)}/>}
     </Group>
     <Group title="포스터 디자인" right={`${PT_DESIGNS.length}종`}>
       <button className={`ptauto ${design==='auto'?'on':''}`} onClick={()=>setDesign('auto')}>✨ 자동 추천{design==='auto'&&usedDesign?<small> · {PT_DESIGN[usedDesign].name}</small>:<small> · 내용에 맞는 디자인을 골라 드립니다</small>}</button>
